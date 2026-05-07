@@ -1,0 +1,236 @@
+export type InsightSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export interface VectorStreamEvent {
+  event_id: string;
+  source: string;
+  timestamp: string;
+  summary: string;
+  severity: number;
+  tags: string[];
+  embedding?: number[];
+  metadata?: Record<string, unknown>;
+}
+
+export interface NearestNeighbor {
+  event_id: string;
+  source: string;
+  similarity: number;
+  summary: string;
+}
+
+export interface VectorSnapshotInsight {
+  insight_id: string;
+  insight_type: string;
+  title: string;
+  summary: string;
+  severity: InsightSeverity;
+  related_event_id: string;
+  related_cluster_id: string | null;
+  supporting_neighbor_ids: string[];
+}
+
+export interface ClusterSnapshot {
+  cluster_id: string;
+  size: number;
+  average_severity: number;
+  member_ids: string[];
+  top_tags: string[];
+  source_breakdown: Record<string, number>;
+}
+
+export interface SageFlowWindowSnapshot {
+  generated_at: string;
+  window_size: number;
+  cluster_count: number;
+  latest_event_id: string;
+  hot_clusters: ClusterSnapshot[];
+  source_breakdown: Record<string, number>;
+}
+
+export interface SageFlowDemoRunResult {
+  processed_event_count: number;
+  insight_count: number;
+  insights: VectorSnapshotInsight[];
+  final_snapshot: SageFlowWindowSnapshot | null;
+}
+
+export interface RuntimeInfo {
+  mode: string;
+  graph_id: string;
+  uptime_ms: number;
+  accepted_events: number;
+  emitted_pairs: number;
+  retained_left_records: number;
+  retained_right_records: number;
+  queue_left_size: number;
+  queue_right_size: number;
+}
+
+export interface OperatorTraceRow {
+  stage: string;
+  label: string;
+  before: string;
+  after: string;
+  delta: string;
+}
+
+export interface EventTraceStep {
+  eventId: string;
+  clusterId: string;
+  clusterSize: number;
+  noveltyScore: number;
+  emittedInsightIds: string[];
+  nearestNeighborIds: string[];
+  windowSize: number;
+  note: string;
+}
+
+export interface PerformanceKpi {
+  label: string;
+  value: string;
+  helper: string;
+}
+
+export interface StageTiming {
+  stage: string;
+  latencyMs: number;
+  note: string;
+}
+
+export type PipelineStageAccent = 'stream' | 'control' | 'runtime' | 'output' | 'wall';
+
+export type RuntimeGraphLane = 'left' | 'center' | 'right';
+
+export interface RuntimeGraphNode {
+  id: string;
+  title: string;
+  detail: string;
+  lane: RuntimeGraphLane;
+  row: number;
+  metricKey?: string;
+}
+
+export interface RuntimeGraphEdge {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface RuntimeOperatorGraph {
+  note: string;
+  nodes: RuntimeGraphNode[];
+  edges: RuntimeGraphEdge[];
+}
+
+export interface RuntimePipelineStage {
+  id: string;
+  title: string;
+  kind: string;
+  detail: string;
+  accent: PipelineStageAccent;
+  runtimeOps?: string[];
+  runtimeGraph?: RuntimeOperatorGraph;
+}
+
+export interface PipelinePreparedOutcome {
+  id: string;
+  title: string;
+  detail: string;
+  tone: 'neutral' | InsightSeverity;
+}
+
+export interface ApplicationPipeline {
+  id: 'snapshot' | 'triage' | 'security';
+  label: string;
+  shortLabel: string;
+  accent: string;
+  liveCapable: boolean;
+  summary: string;
+  description: string;
+  runtimeContract: string;
+  preparedMetrics: {
+    eventCount: number;
+    outputCount: number;
+    stateRecords: number;
+    currentToken: string;
+  };
+  operatorStages: RuntimePipelineStage[];
+  outcomes: PipelinePreparedOutcome[];
+  storySteps: Array<{
+    title: string;
+    description: string;
+  }>;
+}
+
+export interface VariantComparisonRow {
+  id: string;
+  label: string;
+  windowSize: number;
+  similarityThreshold: number;
+  clusterCount: number;
+  insightCount: number;
+  endToEndP95Ms: number;
+  snapshotP95Ms: number;
+  throughputPerSec: number;
+  takeaway: string;
+}
+
+export interface BriskSnapshotScenario {
+  id: string;
+  label: string;
+  accent: string;
+  summary: string;
+  scenarioNote: string;
+  parameters: {
+    windowSize: number;
+    similarityThreshold: number;
+    eventOrdering: string;
+  };
+  events: VectorStreamEvent[];
+  trace: EventTraceStep[];
+  runResult: SageFlowDemoRunResult;
+  performance: {
+    headline: string;
+    kpis: PerformanceKpi[];
+    stageTimings: StageTiming[];
+  };
+}
+
+export interface LiveCurrentResponse {
+  event: VectorStreamEvent;
+  active_cluster: ClusterSnapshot;
+  novelty_score: number;
+  nearest_neighbors: NearestNeighbor[];
+  window_snapshot: SageFlowWindowSnapshot;
+  emitted_insights: VectorSnapshotInsight[];
+  step_duration_ms: number;
+  runtime_info?: RuntimeInfo;
+  operator_trace?: OperatorTraceRow[];
+}
+
+export interface LiveDemoState {
+  mode: string;
+  running: boolean;
+  completed: boolean;
+  frame_interval_ms: number;
+  started_at_ms: number | null;
+  elapsed_ms: number;
+  current_step: number;
+  total_steps: number;
+  events: VectorStreamEvent[];
+  insights: VectorSnapshotInsight[];
+  run_result: SageFlowDemoRunResult;
+  current_response: LiveCurrentResponse | null;
+  operator_trace: OperatorTraceRow[];
+  runtime_info: RuntimeInfo | null;
+  performance: {
+    events_per_second: number;
+    average_step_ms: number;
+  };
+  demo_summary: {
+    event_count: number;
+    source_count: number;
+    high_severity_events: number;
+  };
+  error: string | null;
+}
