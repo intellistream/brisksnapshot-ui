@@ -2,9 +2,9 @@
 
 :root {
   color-scheme: light;
-  --bg-top: #f5ecd8;
-  --bg-bottom: #edf4ef;
-  --panel: rgba(255, 251, 245, 0.82);
+  --bg-top: #f7fafc;
+  --bg-bottom: #e9f2f7;
+  --panel: rgba(255, 255, 255, 0.88);
   --text: #10202b;
   --muted: rgba(16, 32, 43, 0.66);
   --line: rgba(16, 32, 43, 0.1);
@@ -24,10 +24,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background:
-    radial-gradient(circle at top left, rgba(217, 119, 6, 0.16), transparent 24%),
-    radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.14), transparent 22%),
-    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+  background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   color: var(--text);
   font-family: 'Space Grotesk', sans-serif;
 }
@@ -56,7 +53,7 @@ button {
 .hero,
 .panel {
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 8px;
   box-shadow: var(--shadow);
 }
 
@@ -108,7 +105,7 @@ button {
 
 .metric-card {
   padding: 18px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -138,6 +135,181 @@ button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
   margin-top: 22px;
+}
+
+.flow-panel {
+  margin-top: 22px;
+}
+
+.llm-panel {
+  margin-top: 22px;
+  border-color: rgba(2, 132, 199, 0.18);
+}
+
+.llm-response-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.llm-answer,
+.llm-actions,
+.llm-evidence {
+  padding: 16px;
+  border: 1px solid rgba(16, 32, 43, 0.08);
+  border-radius: 8px;
+  background: rgba(248, 252, 255, 0.9);
+}
+
+.llm-answer {
+  grid-row: span 2;
+}
+
+.llm-answer span,
+.llm-actions span,
+.llm-evidence span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.llm-answer strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.llm-answer p {
+  margin: 14px 0 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.llm-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.action-row {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(2, 132, 199, 0.08);
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.flow-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(16, 32, 43, 0.07);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.flow-state.running {
+  background: rgba(15, 118, 110, 0.12);
+  color: var(--teal);
+}
+
+.flow-lanes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) 150px minmax(0, 0.9fr);
+  gap: 16px;
+  margin-top: 18px;
+  align-items: stretch;
+}
+
+.flow-lane {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(16, 32, 43, 0.08);
+  border-radius: 8px;
+  background: rgba(247, 250, 252, 0.84);
+}
+
+.flow-lane.runtime {
+  align-content: center;
+  background: rgba(239, 249, 247, 0.92);
+  border-color: rgba(15, 118, 110, 0.16);
+}
+
+.lane-label {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.flow-node {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(16, 32, 43, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.flow-node strong,
+.flow-node p,
+.flow-node span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.flow-node p {
+  margin: 8px 0 0;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.flow-node span {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.runtime-node {
+  border-color: rgba(15, 118, 110, 0.18);
+}
+
+.flow-transfer {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+}
+
+.flow-transfer span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.flow-transfer .down {
+  background: rgba(217, 119, 6, 0.12);
+  color: var(--accent);
+}
+
+.flow-transfer .up {
+  background: rgba(15, 118, 110, 0.12);
+  color: var(--teal);
 }
 
 .panel {
@@ -179,7 +351,7 @@ button {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -216,7 +388,7 @@ button {
 .secondary-button {
   min-height: 46px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
@@ -259,7 +431,7 @@ button {
 .runtime-stat-grid > div {
   min-width: 0;
   padding: 14px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: rgba(15, 118, 110, 0.07);
   border: 1px solid rgba(15, 118, 110, 0.1);
 }
@@ -283,7 +455,7 @@ button {
 
 .status-item {
   padding: 16px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: rgba(16, 32, 43, 0.04);
   border: 1px solid rgba(16, 32, 43, 0.06);
 }
@@ -326,7 +498,7 @@ button {
 
 .scenario-card {
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 8px;
   border: 1px solid rgba(16, 32, 43, 0.08);
   background: rgba(255, 255, 255, 0.6);
   text-align: left;
@@ -388,7 +560,7 @@ button {
 .operator-delta-card,
 .empty-box {
   padding: 18px;
-  border-radius: 22px;
+  border-radius: 8px;
   border: 1px solid rgba(16, 32, 43, 0.08);
   background: rgba(255, 255, 255, 0.64);
 }
@@ -423,7 +595,7 @@ button {
   grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   padding: 12px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(16, 32, 43, 0.06);
 }
@@ -457,7 +629,7 @@ button {
 
 .compact-box {
   padding: 12px;
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .stage-card.pending {
@@ -511,7 +683,7 @@ button {
   gap: 12px;
   margin-top: 16px;
   padding: 14px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: rgba(247, 252, 250, 0.92);
   border: 1px solid rgba(15, 118, 110, 0.12);
 }
@@ -538,7 +710,7 @@ button {
   gap: 8px;
   min-height: 0;
   padding: 14px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(16, 32, 43, 0.08);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
@@ -633,8 +805,18 @@ button {
   .hero,
   .top-grid,
   .main-grid,
-  .bottom-grid {
+  .bottom-grid,
+  .flow-lanes,
+  .llm-response-grid {
     grid-template-columns: 1fr;
+  }
+
+  .llm-answer {
+    grid-row: auto;
+  }
+
+  .flow-transfer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .scenario-grid {
@@ -650,7 +832,7 @@ button {
   .hero,
   .panel {
     padding: 20px;
-    border-radius: 24px;
+    border-radius: 8px;
   }
 
   .metric-grid,
@@ -675,6 +857,10 @@ button {
   }
 
   .runtime-graph-row {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-transfer {
     grid-template-columns: 1fr;
   }
 

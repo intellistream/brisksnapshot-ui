@@ -878,7 +878,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 1,
-    "note": "nvd ?? cve-2024-3400-nvd ???? SageFlow runtime???? cluster-1 ? 1 ????"
+    "note": "nvd ?? cve-2024-3400-nvd ???? vector runtime???? cluster-1 ? 1 ????"
   },
   {
     "eventId": "pan-2024-3400-vendor",
@@ -890,7 +890,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-3400-nvd"
     ],
     "windowSize": 2,
-    "note": "vendor_advisory ?? pan-2024-3400-vendor ???? SageFlow runtime???? cluster-1 ? 2 ????"
+    "note": "vendor_advisory ?? pan-2024-3400-vendor ???? vector runtime???? cluster-1 ? 2 ????"
   },
   {
     "eventId": "cisa-2024-3400-kev",
@@ -905,7 +905,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "pan-2024-3400-vendor"
     ],
     "windowSize": 3,
-    "note": "cisa_kev ?? cisa-2024-3400-kev ???? SageFlow runtime???? cluster-1 ? 3 ????"
+    "note": "cisa_kev ?? cisa-2024-3400-kev ???? vector runtime???? cluster-1 ? 3 ????"
   },
   {
     "eventId": "unit42-2024-3400-report",
@@ -921,7 +921,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "pan-2024-3400-vendor"
     ],
     "windowSize": 4,
-    "note": "research_blog ?? unit42-2024-3400-report ???? SageFlow runtime???? cluster-1 ? 4 ????"
+    "note": "research_blog ?? unit42-2024-3400-report ???? vector runtime???? cluster-1 ? 4 ????"
   },
   {
     "eventId": "cve-2024-3094-nvd",
@@ -933,7 +933,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 5,
-    "note": "nvd ?? cve-2024-3094-nvd ???? SageFlow runtime???? cluster-1 ? 1 ????"
+    "note": "nvd ?? cve-2024-3094-nvd ???? vector runtime???? cluster-1 ? 1 ????"
   },
   {
     "eventId": "redhat-2024-3094-advisory",
@@ -945,7 +945,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-3094-nvd"
     ],
     "windowSize": 6,
-    "note": "vendor_advisory ?? redhat-2024-3094-advisory ???? SageFlow runtime???? cluster-1 ? 2 ????"
+    "note": "vendor_advisory ?? redhat-2024-3094-advisory ???? vector runtime???? cluster-1 ? 2 ????"
   },
   {
     "eventId": "cisa-2024-3094-alert",
@@ -960,7 +960,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-3094-nvd"
     ],
     "windowSize": 7,
-    "note": "cisa_alert ?? cisa-2024-3094-alert ???? SageFlow runtime???? cluster-1 ? 3 ????"
+    "note": "cisa_alert ?? cisa-2024-3094-alert ???? vector runtime???? cluster-1 ? 3 ????"
   },
   {
     "eventId": "freund-2024-3094-analysis",
@@ -976,7 +976,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cisa-2024-3094-alert"
     ],
     "windowSize": 8,
-    "note": "research_blog ?? freund-2024-3094-analysis ???? SageFlow runtime???? cluster-1 ? 4 ????"
+    "note": "research_blog ?? freund-2024-3094-analysis ???? vector runtime???? cluster-1 ? 4 ????"
   },
   {
     "eventId": "cve-2024-6387-nvd",
@@ -988,7 +988,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 9,
-    "note": "nvd ?? cve-2024-6387-nvd ???? SageFlow runtime???? cluster-3 ? 1 ????"
+    "note": "nvd ?? cve-2024-6387-nvd ???? vector runtime???? cluster-3 ? 1 ????"
   },
   {
     "eventId": "qualys-2024-6387-research",
@@ -1000,7 +1000,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-6387-nvd"
     ],
     "windowSize": 10,
-    "note": "research_blog ?? qualys-2024-6387-research ???? SageFlow runtime???? cluster-3 ? 2 ????"
+    "note": "research_blog ?? qualys-2024-6387-research ???? vector runtime???? cluster-3 ? 2 ????"
   },
   {
     "eventId": "ubuntu-2024-6387-notice",
@@ -1015,7 +1015,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "qualys-2024-6387-research"
     ],
     "windowSize": 11,
-    "note": "vendor_advisory ?? ubuntu-2024-6387-notice ???? SageFlow runtime???? cluster-3 ? 3 ????"
+    "note": "vendor_advisory ?? ubuntu-2024-6387-notice ???? vector runtime???? cluster-3 ? 3 ????"
   },
   {
     "eventId": "debian-2024-6387-tracker",
@@ -1031,7 +1031,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "qualys-2024-6387-research"
     ],
     "windowSize": 12,
-    "note": "vendor_advisory ?? debian-2024-6387-tracker ???? SageFlow runtime???? cluster-3 ? 4 ????"
+    "note": "vendor_advisory ?? debian-2024-6387-tracker ???? vector runtime???? cluster-3 ? 4 ????"
   },
   {
     "eventId": "cve-2024-4577-nvd",
@@ -1043,7 +1043,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 13,
-    "note": "nvd ?? cve-2024-4577-nvd ???? SageFlow runtime???? cluster-3 ? 1 ????"
+    "note": "nvd ?? cve-2024-4577-nvd ???? vector runtime???? cluster-3 ? 1 ????"
   },
   {
     "eventId": "php-2024-4577-advisory",
@@ -1055,7 +1055,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-4577-nvd"
     ],
     "windowSize": 14,
-    "note": "vendor_advisory ?? php-2024-4577-advisory ???? SageFlow runtime???? cluster-3 ? 2 ????"
+    "note": "vendor_advisory ?? php-2024-4577-advisory ???? vector runtime???? cluster-3 ? 2 ????"
   },
   {
     "eventId": "cisa-2024-4577-kev",
@@ -1070,7 +1070,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "php-2024-4577-advisory"
     ],
     "windowSize": 15,
-    "note": "cisa_kev ?? cisa-2024-4577-kev ???? SageFlow runtime???? cluster-3 ? 3 ????"
+    "note": "cisa_kev ?? cisa-2024-4577-kev ???? vector runtime???? cluster-3 ? 3 ????"
   },
   {
     "eventId": "watchtowr-2024-4577-analysis",
@@ -1086,7 +1086,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cisa-2024-4577-kev"
     ],
     "windowSize": 16,
-    "note": "research_blog ?? watchtowr-2024-4577-analysis ???? SageFlow runtime???? cluster-3 ? 4 ????"
+    "note": "research_blog ?? watchtowr-2024-4577-analysis ???? vector runtime???? cluster-3 ? 4 ????"
   },
   {
     "eventId": "cve-2024-21762-nvd",
@@ -1098,7 +1098,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 17,
-    "note": "nvd ?? cve-2024-21762-nvd ???? SageFlow runtime???? cluster-1 ? 1 ????"
+    "note": "nvd ?? cve-2024-21762-nvd ???? vector runtime???? cluster-1 ? 1 ????"
   },
   {
     "eventId": "fortinet-2024-21762-advisory",
@@ -1110,7 +1110,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-21762-nvd"
     ],
     "windowSize": 18,
-    "note": "vendor_advisory ?? fortinet-2024-21762-advisory ???? SageFlow runtime???? cluster-1 ? 2 ????"
+    "note": "vendor_advisory ?? fortinet-2024-21762-advisory ???? vector runtime???? cluster-1 ? 2 ????"
   },
   {
     "eventId": "cisa-2024-21762-kev",
@@ -1125,7 +1125,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "fortinet-2024-21762-advisory"
     ],
     "windowSize": 19,
-    "note": "cisa_kev ?? cisa-2024-21762-kev ???? SageFlow runtime???? cluster-1 ? 3 ????"
+    "note": "cisa_kev ?? cisa-2024-21762-kev ???? vector runtime???? cluster-1 ? 3 ????"
   },
   {
     "eventId": "arcticwolf-2024-21762-analysis",
@@ -1141,7 +1141,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cisa-2024-21762-kev"
     ],
     "windowSize": 20,
-    "note": "research_blog ?? arcticwolf-2024-21762-analysis ???? SageFlow runtime???? cluster-1 ? 4 ????"
+    "note": "research_blog ?? arcticwolf-2024-21762-analysis ???? vector runtime???? cluster-1 ? 4 ????"
   },
   {
     "eventId": "cve-2024-27198-nvd",
@@ -1153,7 +1153,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
     ],
     "nearestNeighborIds": [],
     "windowSize": 21,
-    "note": "nvd ?? cve-2024-27198-nvd ???? SageFlow runtime???? cluster-2 ? 1 ????"
+    "note": "nvd ?? cve-2024-27198-nvd ???? vector runtime???? cluster-2 ? 1 ????"
   },
   {
     "eventId": "jetbrains-2024-27198-advisory",
@@ -1165,7 +1165,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cve-2024-27198-nvd"
     ],
     "windowSize": 22,
-    "note": "vendor_advisory ?? jetbrains-2024-27198-advisory ???? SageFlow runtime???? cluster-2 ? 2 ????"
+    "note": "vendor_advisory ?? jetbrains-2024-27198-advisory ???? vector runtime???? cluster-2 ? 2 ????"
   },
   {
     "eventId": "cisa-2024-27198-kev",
@@ -1180,7 +1180,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "jetbrains-2024-27198-advisory"
     ],
     "windowSize": 23,
-    "note": "cisa_kev ?? cisa-2024-27198-kev ???? SageFlow runtime???? cluster-2 ? 3 ????"
+    "note": "cisa_kev ?? cisa-2024-27198-kev ???? vector runtime???? cluster-2 ? 3 ????"
   },
   {
     "eventId": "rapid7-2024-27198-analysis",
@@ -1196,7 +1196,7 @@ export const MEDIUM_BASELINE_TRACE: EventTraceStep[] = [
       "cisa-2024-27198-kev"
     ],
     "windowSize": 24,
-    "note": "research_blog ?? rapid7-2024-27198-analysis ???? SageFlow runtime???? cluster-2 ? 4 ????"
+    "note": "research_blog ?? rapid7-2024-27198-analysis ???? vector runtime???? cluster-2 ? 4 ????"
   }
 ];
 
@@ -1207,8 +1207,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-3400-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-3400-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-3400-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-3400-nvd",
       "related_cluster_id": "cluster-1",
@@ -1217,8 +1217,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-cisa-2024-3400-kev",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "cisa-2024-3400-kev",
       "related_cluster_id": "cluster-1",
@@ -1230,8 +1230,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-unit42-2024-3400-report",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "unit42-2024-3400-report",
       "related_cluster_id": "cluster-1",
@@ -1244,8 +1244,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-3094-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-3094-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-3094-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-3094-nvd",
       "related_cluster_id": "cluster-1",
@@ -1254,8 +1254,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-cisa-2024-3094-alert",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_alert, nvd, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_alert, nvd, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "cisa-2024-3094-alert",
       "related_cluster_id": "cluster-1",
@@ -1267,8 +1267,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-freund-2024-3094-analysis",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_alert, nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_alert, nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "freund-2024-3094-analysis",
       "related_cluster_id": "cluster-1",
@@ -1281,8 +1281,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-6387-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-6387-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-6387-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-6387-nvd",
       "related_cluster_id": "cluster-3",
@@ -1291,8 +1291,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-ubuntu-2024-6387-notice",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-3 已聚合 3 条相似事件，来源覆盖 nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-3 已聚合 3 条相似事件，来源覆盖 nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "ubuntu-2024-6387-notice",
       "related_cluster_id": "cluster-3",
@@ -1304,8 +1304,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-debian-2024-6387-tracker",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-3 已聚合 4 条相似事件，来源覆盖 nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-3 已聚合 4 条相似事件，来源覆盖 nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "debian-2024-6387-tracker",
       "related_cluster_id": "cluster-3",
@@ -1318,8 +1318,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-4577-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-4577-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-4577-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-4577-nvd",
       "related_cluster_id": "cluster-3",
@@ -1328,8 +1328,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-cisa-2024-4577-kev",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-3 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-3 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "cisa-2024-4577-kev",
       "related_cluster_id": "cluster-3",
@@ -1341,8 +1341,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-watchtowr-2024-4577-analysis",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-3 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-3 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "watchtowr-2024-4577-analysis",
       "related_cluster_id": "cluster-3",
@@ -1355,8 +1355,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-21762-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-21762-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-21762-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-21762-nvd",
       "related_cluster_id": "cluster-1",
@@ -1365,8 +1365,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-cisa-2024-21762-kev",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "cisa-2024-21762-kev",
       "related_cluster_id": "cluster-1",
@@ -1378,8 +1378,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-arcticwolf-2024-21762-analysis",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-1 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "arcticwolf-2024-21762-analysis",
       "related_cluster_id": "cluster-1",
@@ -1392,8 +1392,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "emerging-cve-2024-27198-nvd",
       "insight_type": "emerging_pattern",
-      "title": "SageFlow 暴露出新的高风险漏洞主题",
-      "summary": "事件 cve-2024-27198-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。",
+      "title": "vector runtime 暴露出新的高风险漏洞主题",
+      "summary": "事件 cve-2024-27198-nvd 的新颖度为 1.00，尚未被现有热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。",
       "severity": "critical",
       "related_event_id": "cve-2024-27198-nvd",
       "related_cluster_id": "cluster-2",
@@ -1402,8 +1402,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-cisa-2024-27198-kev",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-2 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-2 已聚合 3 条相似事件，来源覆盖 cisa_kev, nvd, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "cisa-2024-27198-kev",
       "related_cluster_id": "cluster-2",
@@ -1415,8 +1415,8 @@ export const MEDIUM_BASELINE_RUN_RESULT: SageFlowDemoRunResult = {
     {
       "insight_id": "correlated-rapid7-2024-27198-analysis",
       "insight_type": "correlated_vulnerability",
-      "title": "SageFlow 聚合出跨源漏洞证据簇",
-      "summary": "cluster-2 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 SAGE 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
+      "title": "vector runtime 聚合出跨源漏洞证据簇",
+      "summary": "cluster-2 已聚合 4 条相似事件，来源覆盖 cisa_kev, nvd, research_blog, vendor_advisory，可直接作为 upper layer 的漏洞快照合同输入给后续归因、修复建议或生成式解释节点。",
       "severity": "high",
       "related_event_id": "rapid7-2024-27198-analysis",
       "related_cluster_id": "cluster-2",

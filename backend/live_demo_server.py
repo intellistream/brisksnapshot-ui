@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lightweight live backend for the BriskSnapshot UI demo.
 
-This service replays the real sage-examples SageFlow service demo one event at a
+This service replays the real vector-window service demo one event at a
 time through the real InMemorySageFlowSnapshotAdapter, then exposes the latest
 window snapshot and current step state over simple JSON endpoints.
 """
@@ -66,10 +66,10 @@ def _derive_insights(response: SageFlowServiceResponse) -> list[dict[str, Any]]:
             {
                 "insight_id": f"correlated-{response.event.event_id}",
                 "insight_type": "correlated_vulnerability",
-                "title": "SageFlow 聚合出跨源漏洞证据簇",
+                "title": "Window runtime correlated cross-source evidence",
                 "summary": (
                     f"{cluster.cluster_id} 已聚合 {cluster.size} 条相似事件，来源覆盖 "
-                    f"{', '.join(sorted(cluster.source_breakdown))}，可直接作为 SAGE 的漏洞"
+                    f"{', '.join(sorted(cluster.source_breakdown))}，可直接作为 upper layer 的漏洞"
                     "快照合同输入给后续归因、修复建议或生成式解释节点。"
                 ),
                 "severity": "high",
@@ -84,10 +84,10 @@ def _derive_insights(response: SageFlowServiceResponse) -> list[dict[str, Any]]:
             {
                 "insight_id": f"emerging-{response.event.event_id}",
                 "insight_type": "emerging_pattern",
-                "title": "SageFlow 暴露出新的高风险漏洞主题",
+                "title": "Window runtime surfaced a high-risk emerging topic",
                 "summary": (
                     f"事件 {response.event.event_id} 的新颖度为 {response.novelty_score:.2f}，尚未被现有"
-                    "热点簇吸收，适合触发 SAGE 的优先级升级、补丁编排或 LLM 风险解释。"
+                    "热点簇吸收，适合触发 upper layer 的优先级升级、补丁编排或 LLM 风险解释。"
                 ),
                 "severity": "critical",
                 "related_event_id": response.event.event_id,
@@ -128,6 +128,78 @@ def _select_current_insights(insights: list[dict[str, Any]]) -> list[dict[str, A
             selected_by_event[event_id] = insight
 
     return [selected_by_event[event_id] for event_id in event_order]
+
+
+def _source_label(source: str) -> str:
+    labels = {
+        "nvd": "national vulnerability record",
+        "vendor_advisory": "vendor advisory",
+        "cisa_kev": "known-exploited warning",
+        "cisa_alert": "public emergency alert",
+        "research_blog": "research note",
+    }
+    return labels.get(source, source.replace("_", " "))
+
+
+def _build_llm_response(
+    *,
+    response: SageFlowServiceResponse | None,
+    insights: list[dict[str, Any]],
+    all_insights: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    if response is None:
+        return None
+
+    event = response.event
+    cluster = response.active_cluster
+    evidence_ids = [event.event_id, *[item.event_id for item in response.nearest_neighbors[:3]]]
+    source_names = ", ".join(_source_label(source) for source in sorted(cluster.source_breakdown))
+    tag_summary = ", ".join(event.tags[:4])
+
+    if cluster.size >= 3:
+        headline = f"Likely same incident family: {cluster.cluster_id}"
+        contract_type = "snapshot"
+        response_text = (
+            f"The newest report appears to belong to an existing vulnerability family. "
+            f"The maintained window links {cluster.size} related reports across {source_names}. "
+            f"A response copilot can now explain the issue with concrete evidence instead of asking the model "
+            f"to rediscover related advisories from scratch."
+        )
+        next_actions = [
+            "Summarize the family for an incident channel.",
+            "Route the contract to the owner queue with the supporting report ids.",
+            "Ask the model for a patch or mitigation checklist grounded in the returned evidence.",
+        ]
+    else:
+        headline = f"New high-risk topic: {event.event_id}"
+        contract_type = "escalation"
+        response_text = (
+            f"The event is still mostly novel in the current window. It is severe, tagged with {tag_summary}, "
+            f"and has not yet accumulated enough corroborating reports. The application should keep it visible "
+            f"as an emerging risk while waiting for more evidence."
+        )
+        next_actions = [
+            "Create a watch item with the current source and severity.",
+            "Ask the model to draft a short uncertainty-aware analyst note.",
+            "Re-run the explanation when more neighbors arrive in the window.",
+        ]
+
+    if insights:
+        status = "new contract emitted"
+    elif all_insights:
+        status = "context refreshed"
+    else:
+        status = "waiting for enough evidence"
+
+    return {
+        "service": "LLM-facing response service",
+        "status": status,
+        "headline": headline,
+        "response": response_text,
+        "next_actions": next_actions,
+        "evidence_ids": evidence_ids,
+        "contract_type": contract_type,
+    }
 
 
 def _build_live_replay_steps(dataset: str) -> list[dict[str, Any]]:
@@ -192,7 +264,7 @@ def _build_operator_trace(
         },
         {
             "stage": "join",
-            "label": "Persistent SageFlow join",
+            "label": "Vector runtime join",
             "before": f"{runtime_info.get('retained_left_records', 0)} left / {runtime_info.get('retained_right_records', 0)} right",
             "after": f"{runtime_info.get('emitted_pairs', 0)} emitted pairs",
             "delta": f"{neighbor_count} current neighbors · {step_ms:.2f} ms",
@@ -247,6 +319,7 @@ class LiveReplayController:
             "current_response": None,
             "operator_trace": [],
             "runtime_info": None,
+            "llm_response": None,
             "performance": {
                 "events_per_second": 0.0,
                 "average_step_ms": 0.0,
@@ -361,6 +434,11 @@ class LiveReplayController:
 
             with self._lock:
                 all_insights = _select_current_insights([*self._state["insights"], *new_insights])
+                llm_response = _build_llm_response(
+                    response=response,
+                    insights=new_insights,
+                    all_insights=all_insights,
+                )
                 elapsed_ms = round(time.time() * 1000 - float(self._state["started_at_ms"]), 1)
                 self._state["events"].append(_to_payload(step_event))
                 self._state["insights"] = all_insights
@@ -377,12 +455,14 @@ class LiveReplayController:
                         "step_duration_ms": round(step_ms, 3),
                         "runtime_info": runtime_info,
                         "operator_trace": operator_trace,
+                        "llm_response": llm_response,
                     }
                     if response is not None
                     else None
                 )
                 self._state["operator_trace"] = operator_trace
                 self._state["runtime_info"] = runtime_info
+                self._state["llm_response"] = llm_response
                 self._state["run_result"] = {
                     "processed_event_count": index,
                     "insight_count": len(all_insights),

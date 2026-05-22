@@ -104,7 +104,7 @@ const baselineRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'correlated-cve-2024-3400-nvd',
       insight_type: 'correlated_vulnerability',
-      title: 'SageFlow 聚合出跨源漏洞证据簇',
+      title: 'vector runtime 聚合出跨源漏洞证据簇',
       summary:
         'cluster-1 将 NVD、厂商公告与 CISA KEV 记录聚合到同一个 PAN-OS 主题簇里，上层应用可以直接读取 cluster_id、source_breakdown 与 supporting neighbors。',
       severity: 'high',
@@ -115,7 +115,7 @@ const baselineRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'correlated-cve-2024-3094-nvd',
       insight_type: 'correlated_vulnerability',
-      title: 'SageFlow 聚合出跨源漏洞证据簇',
+      title: 'vector runtime 聚合出跨源漏洞证据簇',
       summary:
         'cluster-2 将 XZ Utils 供应链事件的 NVD、Red Hat 与 CISA 证据收敛为同一份窗口快照，便于后续归因与修复建议链路复用。',
       severity: 'high',
@@ -126,7 +126,7 @@ const baselineRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'emerging-cve-2024-6387-nvd',
       insight_type: 'emerging_pattern',
-      title: 'SageFlow 暴露出新的高风险漏洞主题',
+      title: 'vector runtime 暴露出新的高风险漏洞主题',
       summary:
         'regreSSHion 以单点高严重度事件进入窗口，尚未被现有热点簇吸收，因此被保留为独立 emerging pattern 合同。',
       severity: 'critical',
@@ -194,7 +194,7 @@ const baselineTrace: EventTraceStep[] = [
     emittedInsightIds: [],
     nearestNeighborIds: ['cve-2024-3400-nvd'],
     windowSize: 2,
-    note: '厂商公告到达后，SageFlow 在同一窗口里把它吸收到 PAN-OS 主题簇。',
+    note: '厂商公告到达后，vector runtime 在同一窗口里把它吸收到 PAN-OS 主题簇。',
   },
   {
     eventId: 'cisa-2024-3400-kev',
@@ -255,7 +255,7 @@ const strictThresholdRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'emerging-cve-2024-6387-nvd',
       insight_type: 'emerging_pattern',
-      title: 'SageFlow 暴露出新的高风险漏洞主题',
+      title: 'vector runtime 暴露出新的高风险漏洞主题',
       summary: '更严格的相似度阈值抑制了跨源合并，最终只有 regreSSHion 仍以独立高危模式暴露出来。',
       severity: 'critical',
       related_event_id: 'cve-2024-6387-nvd',
@@ -321,7 +321,7 @@ const shortWindowRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'correlated-cve-2024-3094-nvd',
       insight_type: 'correlated_vulnerability',
-      title: 'SageFlow 聚合出跨源漏洞证据簇',
+      title: 'vector runtime 聚合出跨源漏洞证据簇',
       summary: '窗口缩短后，较早的 PAN-OS 记录被快速淘汰，但 XZ Utils 三元簇仍在最近窗口里保持稳定。',
       severity: 'high',
       related_event_id: 'cve-2024-3094-nvd',
@@ -331,7 +331,7 @@ const shortWindowRunResult: SageFlowDemoRunResult = {
     {
       insight_id: 'emerging-cve-2024-6387-nvd',
       insight_type: 'emerging_pattern',
-      title: 'SageFlow 暴露出新的高风险漏洞主题',
+      title: 'vector runtime 暴露出新的高风险漏洞主题',
       summary: '短窗口提升了近态响应，regreSSHion 仍以独立高危记录留在窗口尾部。',
       severity: 'critical',
       related_event_id: 'cve-2024-6387-nvd',
@@ -467,9 +467,9 @@ export const SCENARIOS: BriskSnapshotScenario[] = [
     id: 'baseline',
     label: 'Medium CVE Replay',
     accent: '#d97706',
-    summary: '24 条公开漏洞情报在持久 SageFlow runtime 中收敛为 6 个证据簇和 18 个快照洞察。',
+    summary: '24 条公开漏洞情报在持久 vector runtime 中收敛为 6 个证据簇和 18 个快照洞察。',
     scenarioNote:
-      'source 是公开漏洞情报来源；event 是一条 NVD/CISA/厂商/研究记录；cluster 是 SageFlow 在 bounded window 里聚出的同一漏洞家族。',
+      'source 是公开漏洞情报来源；event 是一条 NVD/CISA/厂商/研究记录；cluster 是 vector runtime 在 bounded window 里聚出的同一漏洞家族。',
     parameters: {
       windowSize: 28,
       similarityThreshold: 0.985,
@@ -482,14 +482,14 @@ export const SCENARIOS: BriskSnapshotScenario[] = [
       headline: '最适合现场解释“多 source + embedding + persistent runtime contract”完整闭环。',
       kpis: [
         { label: '吞吐', value: '18.2k events/s', helper: 'medium prepared replay 的准备结果' },
-        { label: 'E2E P95', value: '11.8 ms', helper: '从进入 SAGE 到合同可见' },
+        { label: 'E2E P95', value: '11.8 ms', helper: '从进入编排层到合同可见' },
         { label: '快照导出 P95', value: '4.6 ms', helper: 'runtime 边界导出窗口合同' },
         { label: '合同数', value: '18', helper: '12 个 correlated + 6 个 emerging' },
       ],
       stageTimings: [
         { stage: '多源归一化', latencyMs: 1.2, note: '把 NVD、CISA、厂商公告和研究记录压到统一事件形状' },
-        { stage: '文本 embedding', latencyMs: 2.1, note: '在 SAGE 外层生成稳定向量' },
-        { stage: '持久窗口 join', latencyMs: 4.6, note: 'SageFlow 在 bounded window 内做 bruteforce_lazy 相似连接' },
+        { stage: '文本 embedding', latencyMs: 2.1, note: '在编排层生成稳定向量' },
+        { stage: '持久窗口 join', latencyMs: 4.6, note: 'vector runtime 在 bounded window 内做相似连接' },
         { stage: 'cluster 合同物化', latencyMs: 2.7, note: '输出 cluster_id、source_breakdown 与 neighbors' },
         { stage: '合同外发', latencyMs: 1.2, note: '交给 UI 与上层应用消费' },
       ],
@@ -526,7 +526,7 @@ export const SCENARIOS: BriskSnapshotScenario[] = [
       ],
       stageTimings: [
         { stage: '双源归一化', latencyMs: 0.9, note: '输入处理不变' },
-        { stage: '文本 embedding', latencyMs: 1.7, note: '向量仍在 SAGE 外层生成' },
+        { stage: '文本 embedding', latencyMs: 1.7, note: '向量仍在编排层生成' },
         { stage: '窗口 join', latencyMs: 3.8, note: '更严格的阈值抑制合并' },
         { stage: 'cluster 合同物化', latencyMs: 2.0, note: '更多记录以单点形式留在窗口里' },
         { stage: '合同外发', latencyMs: 1.0, note: '只剩少量但更保守的结果' },
@@ -602,12 +602,12 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
     {
       id: 'snapshot-ingest',
       title: '双源输入与 embedding',
-      kind: 'SAGE outer flow',
-      detail: 'SAGE 外层显式维护两个 source：主告警流提供待确认漏洞，context 流提供厂商和 CISA 证据；embedding 在进入 SageFlow 前完成。',
+      kind: 'orchestration flow',
+      detail: '编排层显式维护两个 source：主告警流提供待确认漏洞，context 流提供厂商和 CISA 证据；embedding 在进入 vector runtime 前完成。',
       accent: 'stream',
       runtimeOps: ['current event source', 'active window source'],
       runtimeGraph: {
-        note: '左侧是 primary source，右侧是 context source；两边都先在 SAGE 外层完成归一化与 embedding。',
+        note: '左侧是 primary source，右侧是 context source；两边都先在编排层完成归一化与 embedding。',
         nodes: [
           {
             id: 'snap-left-source',
@@ -632,12 +632,12 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
     {
       id: 'snapshot-runtime',
       title: '窗口 join 与 cluster 合同',
-      kind: 'SageFlow runtime',
-      detail: '进入 service boundary 后，SageFlow 在 bounded semantic window 内执行 join，并返回 cluster、novelty 与 neighbors。',
+      kind: 'vector runtime',
+      detail: '进入 service boundary 后，vector runtime 在 bounded semantic window 内执行 join，并返回 cluster、novelty 与 neighbors。',
       accent: 'runtime',
-      runtimeOps: ['window join (bruteforce_lazy)', 'nearest neighbors', 'cluster + novelty'],
+      runtimeOps: ['windowed vector join', 'nearest neighbors', 'cluster + novelty'],
       runtimeGraph: {
-        note: '这一段是 runtime-backed semantic boundary：窗口状态留在 SageFlow 内部，只把 bounded contract 交还给 SAGE。',
+        note: '这一段是 runtime-backed semantic boundary：窗口状态留在 vector runtime 内部，只把 bounded contract 交还给编排层。',
         nodes: [
           {
             id: 'snap-join',
@@ -645,7 +645,7 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
             detail: 'bounded semantic window',
             lane: 'center',
             row: 1,
-            metricKey: 'window join (bruteforce_lazy)',
+            metricKey: 'windowed vector join',
           },
           {
             id: 'snap-neighbors',
@@ -674,7 +674,7 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
       id: 'snapshot-handoff',
       title: '合同外发',
       kind: 'application handoff',
-      detail: 'SAGE 接到的是稳定的漏洞快照合同，而不是 engine 内部对象。页面展示的 cluster 就是这份合同的可视化。',
+      detail: 'upper layer 接到的是稳定的漏洞快照合同，而不是 engine 内部对象。页面展示的 cluster 就是这份合同的可视化。',
       accent: 'output',
       runtimeOps: ['route evidence handoff'],
     },
@@ -717,7 +717,7 @@ function buildTriageStages(): RuntimePipelineStage[] {
       id: 'triage-topk',
       title: 'ITopK 证据投影',
       kind: 'topk',
-      detail: 'ITopK 返回最有代表性的同窗证据，SAGE 再把它翻译成具体归属团队和优先级。',
+      detail: 'ITopK 返回最有代表性的同窗证据，upper layer 再把它翻译成具体归属团队和优先级。',
       accent: 'runtime',
       runtimeOps: ['itopk context', 'route evidence handoff'],
       runtimeGraph: {
@@ -811,7 +811,7 @@ export const VARIANT_COMPARISON: VariantComparisonRow[] = [
     endToEndP95Ms: 11.8,
     snapshotP95Ms: 4.6,
     throughputPerSec: 18200,
-    takeaway: '最平衡，适合现场完整解释 persistent runtime-backed semantic boundary。',
+    takeaway: '最平衡，适合现场完整解释 persistent semantic-window boundary。',
   },
   {
     id: 'strict-threshold',
@@ -901,7 +901,7 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     accent: '#0f766e',
     liveCapable: false,
     summary: 'filter + bounded window + ITopK 把相似证据翻译成具体 owner route，而不是给出一串难解释的邻居。',
-    description: '适合展示 SageFlow 的 TopK 结果如何转成 SAGE 可消费的 route contract。',
+    description: '适合展示 vector runtime 的 TopK 结果如何转成编排层可消费的 route contract。',
     runtimeContract: 'routing contract: route / priority / focus_sources',
     preparedMetrics: {
       eventCount: 24,
@@ -920,7 +920,7 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
       {
         id: 'triage-xz',
         title: 'cve-2024-3094-nvd -> linux-supply-chain-response',
-        detail: 'SageFlow 给出的上下文证据足以把它直接分到 Linux 供应链响应队列。',
+        detail: 'vector runtime 给出的上下文证据足以把它直接分到 Linux 供应链响应队列。',
         tone: 'high',
       },
       {
@@ -933,7 +933,7 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     storySteps: [
       { title: '先筛候选', description: '保留漏洞相关记录。' },
       { title: '抽取上下文', description: 'ITopK 返回最有代表性的支撑证据。' },
-      { title: '翻译合同', description: 'SAGE 直接消费 route / priority / focus_sources。' },
+      { title: '翻译合同', description: '编排层直接消费 route / priority / focus_sources。' },
     ],
   },
   {
@@ -943,7 +943,7 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     accent: '#b91c1c',
     liveCapable: false,
     summary: 'filter + corroborating join 把高危漏洞主题提升成 page-vulnerability-oncall 级动作，而不是停留在“相似”层。',
-    description: '适合展示 SageFlow 如何把邻居证据转成可执行升级合同。',
+    description: '适合展示 vector runtime 如何把邻居证据转成可执行升级合同。',
     runtimeContract: 'escalation contract: action / severity / corroborating neighbors',
     preparedMetrics: {
       eventCount: 28,

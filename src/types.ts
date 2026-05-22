@@ -66,6 +66,16 @@ export interface RuntimeInfo {
   queue_right_size: number;
 }
 
+export interface LlmServiceResponse {
+  service: string;
+  status: string;
+  headline: string;
+  response: string;
+  next_actions: string[];
+  evidence_ids: string[];
+  contract_type: string;
+}
+
 export interface OperatorTraceRow {
   stage: string;
   label: string;
@@ -206,6 +216,7 @@ export interface LiveCurrentResponse {
   step_duration_ms: number;
   runtime_info?: RuntimeInfo;
   operator_trace?: OperatorTraceRow[];
+  llm_response?: LlmServiceResponse | null;
 }
 
 export interface LiveDemoState {
@@ -223,6 +234,7 @@ export interface LiveDemoState {
   current_response: LiveCurrentResponse | null;
   operator_trace: OperatorTraceRow[];
   runtime_info: RuntimeInfo | null;
+  llm_response: LlmServiceResponse | null;
   performance: {
     events_per_second: number;
     average_step_ms: number;

@@ -4,6 +4,7 @@ import type {
   ApplicationPipeline,
   ClusterSnapshot,
   EventTraceStep,
+  LlmServiceResponse,
   LiveDemoState,
   OperatorTraceRow,
   RuntimeInfo,
@@ -12,7 +13,10 @@ import type {
   VectorStreamEvent,
 } from './types';
 
-const LIVE_API_ROOT = 'http://127.0.0.1:8765';
+const LIVE_API_ROOT =
+  window.location.hostname === '[::1]' || window.location.hostname === '::1'
+    ? 'http://[::1]:8765'
+    : 'http://127.0.0.1:8765';
 const BASELINE_SCENARIO = SCENARIOS[0];
 
 const EMPTY_RUN_RESULT: SageFlowDemoRunResult = {
@@ -156,7 +160,7 @@ function buildPreparedOperatorTrace(
     },
     {
       stage: 'join',
-      label: 'Persistent SageFlow join',
+      label: 'Vector runtime join',
       before: `${snapshot?.window_size ?? 0} records in window`,
       after: `${traceStep?.nearestNeighborIds.length ?? 0} nearest neighbors`,
       delta: `novelty ${traceStep?.noveltyScore.toFixed(3) ?? 'n/a'}`,
@@ -202,6 +206,32 @@ function buildDisplayOutputs(
   }));
 }
 
+function buildPreparedLlmResponse(
+  activeRun: SageFlowDemoRunResult,
+  currentEvent: VectorStreamEvent | null,
+): LlmServiceResponse {
+  const snapshot = activeRun.final_snapshot;
+  const leadCluster = snapshot?.hot_clusters[0] ?? null;
+  const evidenceIds = leadCluster?.member_ids.slice(0, 4) ?? (currentEvent ? [currentEvent.event_id] : []);
+  const familyName = leadCluster?.top_tags.slice(0, 2).join(' / ') || currentEvent?.event_id || 'current event';
+
+  return {
+    service: 'LLM-facing response service',
+    status: activeRun.insight_count > 0 ? 'prepared contract ready' : 'waiting for evidence',
+    headline: leadCluster ? `Explain ${familyName} with ${leadCluster.size} linked reports` : 'Waiting for a window contract',
+    response: leadCluster
+      ? `The application can now ask a language-model service to produce a grounded analyst answer: ${leadCluster.cluster_id} links ${leadCluster.size} reports from ${Object.keys(leadCluster.source_breakdown).length} source classes, so the answer can cite concrete evidence instead of relying on a free-form prompt.`
+      : 'Start the replay to materialize a bounded contract for the response service.',
+    next_actions: [
+      'Draft a short incident summary for the response channel.',
+      'Generate a mitigation checklist grounded in the evidence ids.',
+      'Route the issue to the owner queue with an explanation of why.',
+    ],
+    evidence_ids: evidenceIds,
+    contract_type: 'snapshot',
+  };
+}
+
 type StageRuntimeContext = {
   currentEventId: string;
   stateRecords: number;
@@ -219,7 +249,7 @@ function getRuntimeMetric(metricKey: string, context: StageRuntimeContext): stri
   if (metricKey === 'active window source') {
     return `${context.stateRecords} records in window`;
   }
-  if (metricKey === 'window join (bruteforce_lazy)') {
+  if (metricKey === 'windowed vector join') {
     return `${context.neighborCount} join hits`;
   }
   if (metricKey === 'nearest neighbors') {
@@ -278,6 +308,120 @@ function RuntimeStatGrid({ runtimeInfo }: { runtimeInfo: RuntimeInfo | null }) {
   );
 }
 
+function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
+  return (
+    <article className="panel llm-panel">
+      <div className="section-head">
+        <div>
+          <p className="section-label">LLM Service</p>
+          <h2>上层应用真正看到的回答</h2>
+        </div>
+        <span className="panel-note">{response.status}</span>
+      </div>
+      <div className="llm-response-grid">
+        <div className="llm-answer">
+          <span>{response.service}</span>
+          <strong>{response.headline}</strong>
+          <p>{response.response}</p>
+        </div>
+        <div className="llm-actions">
+          <span>Next actions</span>
+          {response.next_actions.map((action) => (
+            <div className="action-row" key={action}>
+              {action}
+            </div>
+          ))}
+        </div>
+        <div className="llm-evidence">
+          <span>{response.contract_type} contract evidence</span>
+          <div className="tag-row compact">
+            {response.evidence_ids.map((id) => (
+              <span className="member-pill" key={id}>
+                {id}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function DataflowTrace({
+  rows,
+  currentEvent,
+  activeRun,
+  runtimeInfo,
+  liveRunning,
+}: {
+  rows: OperatorTraceRow[];
+  currentEvent: VectorStreamEvent | null;
+  activeRun: SageFlowDemoRunResult;
+  runtimeInfo: RuntimeInfo | null;
+  liveRunning: boolean;
+}) {
+  const rowByStage = new Map(rows.map((row) => [row.stage, row]));
+  const ingest = rowByStage.get('ingest');
+  const embed = rowByStage.get('embed');
+  const join = rowByStage.get('join');
+  const snapshot = rowByStage.get('snapshot');
+  const handoff = rowByStage.get('handoff');
+
+  return (
+    <article className="panel flow-panel">
+      <div className="section-head">
+        <div>
+          <p className="section-label">Live Dataflow Trace</p>
+          <h2>事件怎样下发到向量运行时，再把证据交回上层</h2>
+        </div>
+        <span className={`flow-state ${liveRunning ? 'running' : 'idle'}`}>
+          {liveRunning ? 'streaming' : 'prepared trace'}
+        </span>
+      </div>
+
+      <div className="flow-lanes">
+        <div className="flow-lane orchestration">
+          <span className="lane-label">Orchestration + application layer</span>
+          <div className="flow-node wide">
+            <strong>01 Source event</strong>
+            <p>{currentEvent?.event_id ?? ingest?.after ?? 'waiting for input'}</p>
+            <span>{ingest?.delta ?? 'public advisory, vendor note, or research record'}</span>
+          </div>
+          <div className="flow-node wide">
+            <strong>02 Normalize + embed</strong>
+            <p>{embed?.after ?? 'deterministic vector'}</p>
+            <span>{embed?.delta ?? 'embedding produced before runtime handoff'}</span>
+          </div>
+          <div className="flow-node wide">
+            <strong>05 Materialize contract</strong>
+            <p>{snapshot?.after ?? `${activeRun.final_snapshot?.cluster_count ?? 0} clusters`}</p>
+            <span>{handoff?.after ?? `${activeRun.insight_count} application outputs`}</span>
+          </div>
+        </div>
+
+        <div className="flow-transfer">
+          <span className="down">vector update</span>
+          <span className="up">match evidence</span>
+        </div>
+
+        <div className="flow-lane runtime">
+          <span className="lane-label">Vector runtime layer</span>
+          <div className="flow-node runtime-node">
+            <strong>03 Append vector input</strong>
+            <p>{runtimeInfo ? `${runtimeInfo.retained_left_records}/${runtimeInfo.retained_right_records} retained` : 'runtime not started'}</p>
+            <span>state stays inside the running vector window</span>
+          </div>
+          <div className="flow-node runtime-node">
+            <strong>04 Windowed vector join</strong>
+            <p>{join?.after ?? `${runtimeInfo?.emitted_pairs ?? 0} emitted pairs`}</p>
+            <span>{join?.delta ?? 'pairs become evidence for the upper layer'}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function OperatorTraceTable({ rows }: { rows: OperatorTraceRow[] }) {
   if (!rows.length) {
     return <div className="empty-box compact-box">等待事件进入 pipeline。</div>;
@@ -321,6 +465,8 @@ function App() {
       ? liveState?.current_response?.event ?? activeEvents[activeEvents.length - 1] ?? null
       : activeEvents[activeEvents.length - 1] ?? null;
   const displayOutputs = buildDisplayOutputs(dataMode, displayPipeline, activeRun);
+  const visibleOutputs = displayOutputs.slice(0, dataMode === 'scenario' ? 6 : 8);
+  const hiddenOutputCount = Math.max(displayOutputs.length - visibleOutputs.length, 0);
   const activeStageIndex =
     dataMode === 'live' && liveState?.running
       ? getAnimatedStageIndex(animationTick, displayPipeline.operatorStages)
@@ -361,6 +507,10 @@ function App() {
     dataMode === 'live'
       ? liveState?.operator_trace ?? liveState?.current_response?.operator_trace ?? []
       : buildPreparedOperatorTrace(currentEvent, activeRun, preparedTraceStep);
+  const llmResponse =
+    dataMode === 'live'
+      ? liveState?.llm_response ?? liveState?.current_response?.llm_response ?? buildPreparedLlmResponse(activeRun, currentEvent)
+      : buildPreparedLlmResponse(activeRun, currentEvent);
 
   useEffect(() => {
     if (dataMode !== 'live') {
@@ -489,7 +639,7 @@ function App() {
           <p className="eyebrow">BriskSnapshot Demo</p>
           <h1>看公开漏洞情报如何收敛成窗口快照，再交给上层响应应用。</h1>
           <p className="hero-text">
-            source 是公开情报源，event 是一条真实漏洞或公告记录，cluster 是 SageFlow 在运行时窗口里聚出的同一漏洞主题。这个页面只展示这三者怎样经过双 source、embedding 和 runtime contract，被上层应用消费。
+            source 是公开情报源，event 是一条真实漏洞或公告记录，cluster 是向量运行时窗口里聚出的同一漏洞主题。这个页面重点展示 vector update 如何进入运行时，以及 match evidence 如何回到上层应用。
           </p>
         </div>
         <div className="metric-grid">
@@ -580,6 +730,16 @@ function App() {
         </article>
       </section>
 
+      <DataflowTrace
+        rows={operatorTraceRows}
+        currentEvent={currentEvent}
+        activeRun={activeRun}
+        runtimeInfo={runtimeInfo}
+        liveRunning={dataMode === 'live' && Boolean(liveState?.running)}
+      />
+
+      <LlmServicePanel response={llmResponse} />
+
       <section className="main-grid">
         <article className="panel pipeline-panel">
           <div className="section-head">
@@ -658,7 +818,7 @@ function App() {
           <div className="feed-list">
             <div className="operator-delta-card">
               <div className="operator-delta-head">
-                <strong>当前事件如何改变运行时状态</strong>
+                <strong>当前事件如何改变两层状态</strong>
                 <span>{runtimeInfo?.mode.replace(/_/g, ' ') ?? (dataMode === 'live' ? 'waiting' : 'prepared')}</span>
               </div>
               <OperatorTraceTable rows={operatorTraceRows} />
@@ -720,12 +880,17 @@ function App() {
 
           <div className="output-list">
             {displayOutputs.length > 0 ? (
-              displayOutputs.map((item) => (
+              visibleOutputs.map((item) => (
                 <OutputCard item={item} key={item.id} />
               ))
             ) : (
               <div className="empty-box">当前还没有输出。</div>
             )}
+            {hiddenOutputCount > 0 ? (
+              <div className="empty-box compact-box">
+                还有 {hiddenOutputCount} 条同类输出已折叠，论文截图建议展示代表性合同而不是完整日志。
+              </div>
+            ) : null}
           </div>
         </article>
       </section>
