@@ -19,7 +19,7 @@ npm run dev
 
 ## 真实实时 demo
 
-这个仓库现在支持直接接到真实的 SageFlow demo，而不是只看内置假数据。
+这个仓库现在支持直接接到真实的 SageFlow demo，而不是只看内置假数据。高标准提交路径应使用真实公开数据集、真实 embedding cache 和 vLLM/OpenAI-compatible chat 服务。
 
 先启动实时后端：
 
@@ -50,6 +50,20 @@ SageFlow runtime graph 统计和每步 operator delta。
 ```bash
 BRISKSNAPSHOT_LIVE_DATASET=medium BRISKSNAPSHOT_LIVE_PORT=8765 npm run backend
 ```
+
+使用真实公开数据集和 vLLM 时，配置如下：
+
+```bash
+PYTHONPATH=/path/to/SAGE/src:/path/to/sage-examples/apps/src:/path/to/sageFlow/build/lib \
+SAGEFLOW_ROOT=/path/to/sageFlow \
+BRISKSNAPSHOT_LIVE_EVENTS_JSONL=/path/to/sage-examples/data/icpp_demo/cisa_kev_1k/events.jsonl \
+SAGEFLOW_DEMO_EMBEDDING_CACHE=/path/to/sage-examples/data/icpp_demo/cisa_kev_1k/embeddings.jsonl \
+SAGEFLOW_DEMO_LLM_BASE_URL=http://127.0.0.1:8000/v1 \
+SAGEFLOW_DEMO_LLM_MODEL=Qwen/Qwen2.5-3B-Instruct \
+python backend/live_demo_server.py
+```
+
+如果未配置 `SAGEFLOW_DEMO_LLM_BASE_URL` 和 `SAGEFLOW_DEMO_LLM_MODEL`，UI 会显示明确的未配置状态，不会把 prepared 文本伪装成真实模型输出。`BRISKSNAPSHOT_ALLOW_TEMPLATE_LLM=1` 只允许用于本地断网测试，不能用于论文实验结果。
 
 ## 构建
 
