@@ -155,8 +155,8 @@ function buildPreparedOperatorTrace(
       stage: 'embed',
       label: 'Embed',
       before: 'raw public advisory',
-      after: `${embeddingSize}d deterministic vector`,
-      delta: 'stable demo embedding',
+      after: `${embeddingSize}d vector`,
+      delta: dataModeLabelForPreparedEmbedding(activeRun),
     },
     {
       stage: 'join',
@@ -216,8 +216,8 @@ function buildPreparedLlmResponse(
   const familyName = leadCluster?.top_tags.slice(0, 2).join(' / ') || currentEvent?.event_id || 'current event';
 
   return {
-    service: 'Response service',
-    status: activeRun.insight_count > 0 ? 'prepared contract ready' : 'waiting for evidence',
+    service: 'Prepared contract preview',
+    status: activeRun.insight_count > 0 ? 'prepared evidence contract' : 'waiting for evidence',
     headline: leadCluster ? `Explain ${familyName} with ${leadCluster.size} linked reports` : 'Waiting for a window contract',
     response: leadCluster
       ? `${leadCluster.cluster_id} links ${leadCluster.size} reports from ${Object.keys(leadCluster.source_breakdown).length} source classes. The response layer receives evidence ids, not raw runtime state.`
@@ -230,6 +230,10 @@ function buildPreparedLlmResponse(
     evidence_ids: evidenceIds,
     contract_type: 'snapshot',
   };
+}
+
+function dataModeLabelForPreparedEmbedding(activeRun: SageFlowDemoRunResult): string {
+  return activeRun.contracts?.length ? 'cached embedding contract' : 'prepared fixture embedding';
 }
 
 type StageRuntimeContext = {
@@ -322,10 +326,15 @@ function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
         <div className="llm-answer">
           <span>{response.service}</span>
           <strong>{response.headline}</strong>
-          <p>{response.response}</p>
+          <p>{response.response || response.error || '配置 vLLM 后这里显示真实生成结果。'}</p>
+          <div className="llm-meta-row">
+            {response.model ? <span>{response.model}</span> : null}
+            {typeof response.latency_ms === 'number' ? <span>{response.latency_ms.toFixed(1)} ms</span> : null}
+            {response.prompt_hash ? <span>prompt {response.prompt_hash}</span> : null}
+          </div>
         </div>
         <div className="llm-actions">
-          <span>Next actions</span>
+          <span>Controls</span>
           {response.next_actions.map((action) => (
             <div className="action-row" key={action}>
               {action}
@@ -439,7 +448,7 @@ function DataflowTrace({
           </div>
           <div className="flow-node wide">
             <strong>02 Embed</strong>
-            <p>{embed?.after ?? 'deterministic vector'}</p>
+            <p>{embed?.after ?? 'embedding pending'}</p>
             <span>{embed?.delta ?? 'embedding produced before runtime handoff'}</span>
           </div>
           <div className="flow-node wide">

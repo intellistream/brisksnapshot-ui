@@ -52,6 +52,8 @@ export interface SageFlowDemoRunResult {
   insight_count: number;
   insights: VectorSnapshotInsight[];
   final_snapshot: SageFlowWindowSnapshot | null;
+  contracts?: SnapshotContract[];
+  llm_answers?: LlmGenerationResult[];
 }
 
 export interface RuntimeInfo {
@@ -74,6 +76,40 @@ export interface LlmServiceResponse {
   next_actions: string[];
   evidence_ids: string[];
   contract_type: string;
+  contract?: SnapshotContract;
+  model?: string;
+  base_url?: string;
+  latency_ms?: number | null;
+  prompt_hash?: string;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  error?: string | null;
+}
+
+export interface SnapshotContract {
+  contract_id: string;
+  latest_event_id: string;
+  query_event: VectorStreamEvent;
+  neighbors: NearestNeighbor[];
+  cluster: ClusterSnapshot;
+  runtime: RuntimeInfo | null;
+  contract_type: string;
+}
+
+export interface LlmGenerationResult {
+  answer_id: string;
+  contract_id: string;
+  model: string;
+  base_url: string;
+  status: string;
+  headline: string;
+  answer: string;
+  evidence_ids: string[];
+  prompt_hash: string;
+  latency_ms: number;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  error?: string | null;
 }
 
 export interface OperatorTraceRow {
@@ -229,6 +265,7 @@ export interface LiveCurrentResponse {
   step_duration_ms: number;
   runtime_info?: RuntimeInfo;
   operator_trace?: OperatorTraceRow[];
+  snapshot_contract?: SnapshotContract | null;
   llm_response?: LlmServiceResponse | null;
 }
 
@@ -247,6 +284,7 @@ export interface LiveDemoState {
   current_response: LiveCurrentResponse | null;
   operator_trace: OperatorTraceRow[];
   runtime_info: RuntimeInfo | null;
+  snapshot_contract?: SnapshotContract | null;
   llm_response: LlmServiceResponse | null;
   performance: {
     events_per_second: number;

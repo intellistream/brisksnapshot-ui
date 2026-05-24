@@ -257,6 +257,26 @@ button {
   line-height: 1.65;
 }
 
+.llm-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.llm-meta-row span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(16, 32, 43, 0.06);
+  color: var(--text);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .llm-actions {
   display: grid;
   gap: 10px;

@@ -38,11 +38,15 @@ from sage.apps.sageflow_service_demo.demo_data import (
     build_snapshot_demo_sources,
     describe_demo_dataset,
 )
-from sage.apps.sageflow_service_demo.operators import EmbedTextSignalStep
+from sage.apps.sageflow_service_demo.contracts import build_snapshot_contract, contract_evidence_ids
+from sage.apps.sageflow_service_demo.dataset_builder import read_jsonl
+from sage.apps.sageflow_service_demo.llm import generate_answer_from_contract
+from sage.apps.sageflow_service_demo.operators import EmbedTextSignalStep, RealEmbeddingStep
 from sage.apps.sageflow_service_demo.models import SageFlowServiceResponse
 
 
 DEFAULT_LIVE_DATASET = os.environ.get("BRISKSNAPSHOT_LIVE_DATASET", "medium")
+LIVE_EVENTS_JSONL = os.environ.get("BRISKSNAPSHOT_LIVE_EVENTS_JSONL")
 
 
 def _to_payload(value: Any) -> Any:
@@ -142,6 +146,16 @@ def _source_label(source: str) -> str:
     return labels.get(source, source.replace("_", " "))
 
 
+def _embedding_delta(event: Any) -> str:
+    metadata = getattr(event, "metadata", {}) or {}
+    cache_meta = metadata.get("embedding_cache_metadata") if isinstance(metadata, dict) else None
+    if isinstance(cache_meta, dict) and cache_meta.get("model"):
+        return f"model={cache_meta['model']}"
+    if isinstance(metadata, dict) and metadata.get("embedding_cache"):
+        return "cached real embedding"
+    return f"source={event.source}"
+
+
 def _build_llm_response(
     *,
     response: SageFlowServiceResponse | None,
@@ -151,39 +165,12 @@ def _build_llm_response(
     if response is None:
         return None
 
-    event = response.event
-    cluster = response.active_cluster
-    evidence_ids = [event.event_id, *[item.event_id for item in response.nearest_neighbors[:3]]]
-    source_names = ", ".join(_source_label(source) for source in sorted(cluster.source_breakdown))
-    tag_summary = ", ".join(event.tags[:4])
-
-    if cluster.size >= 3:
-        headline = f"Likely same incident family: {cluster.cluster_id}"
-        contract_type = "snapshot"
-        response_text = (
-            f"The newest report appears to belong to an existing vulnerability family. "
-            f"The maintained window links {cluster.size} related reports across {source_names}. "
-            f"A response copilot can now explain the issue with concrete evidence instead of asking the model "
-            f"to rediscover related advisories from scratch."
-        )
-        next_actions = [
-            "Summarize the family for an incident channel.",
-            "Route the contract to the owner queue with the supporting report ids.",
-            "Ask the model for a patch or mitigation checklist grounded in the returned evidence.",
-        ]
-    else:
-        headline = f"New high-risk topic: {event.event_id}"
-        contract_type = "escalation"
-        response_text = (
-            f"The event is still mostly novel in the current window. It is severe, tagged with {tag_summary}, "
-            f"and has not yet accumulated enough corroborating reports. The application should keep it visible "
-            f"as an emerging risk while waiting for more evidence."
-        )
-        next_actions = [
-            "Create a watch item with the current source and severity.",
-            "Ask the model to draft a short uncertainty-aware analyst note.",
-            "Re-run the explanation when more neighbors arrive in the window.",
-        ]
+    contract = build_snapshot_contract(response)
+    answer = generate_answer_from_contract(
+        contract,
+        allow_template_fallback=os.environ.get("BRISKSNAPSHOT_ALLOW_TEMPLATE_LLM") == "1",
+    )
+    evidence_ids = contract_evidence_ids(contract)
 
     if insights:
         status = "new contract emitted"
@@ -191,19 +178,51 @@ def _build_llm_response(
         status = "context refreshed"
     else:
         status = "waiting for enough evidence"
+    if answer is not None:
+        status = answer.status
 
     return {
-        "service": "LLM-facing response service",
+        "service": "vLLM/OpenAI-compatible chat",
         "status": status,
-        "headline": headline,
-        "response": response_text,
-        "next_actions": next_actions,
+        "headline": answer.headline if answer is not None else f"{contract.contract_type}: {contract.cluster.cluster_id}",
+        "response": answer.answer if answer is not None else "",
+        "next_actions": [
+            "Inspect the evidence contract.",
+            "Verify cited event ids in the generated answer.",
+            "Adjust the window or threshold and regenerate.",
+        ],
         "evidence_ids": evidence_ids,
-        "contract_type": contract_type,
+        "contract_type": contract.contract_type,
+        "contract": contract.to_dict(),
+        "model": answer.model if answer is not None else os.environ.get("SAGEFLOW_DEMO_LLM_MODEL", ""),
+        "base_url": answer.base_url if answer is not None else os.environ.get("SAGEFLOW_DEMO_LLM_BASE_URL", ""),
+        "latency_ms": answer.latency_ms if answer is not None else None,
+        "prompt_hash": answer.prompt_hash if answer is not None else "",
+        "prompt_tokens": answer.prompt_tokens if answer is not None else None,
+        "completion_tokens": answer.completion_tokens if answer is not None else None,
+        "error": (
+            answer.error
+            if answer is not None
+            else "SAGEFLOW_DEMO_LLM_BASE_URL and SAGEFLOW_DEMO_LLM_MODEL are not configured"
+        ),
     }
 
 
 def _build_live_replay_steps(dataset: str) -> list[dict[str, Any]]:
+    if LIVE_EVENTS_JSONL:
+        embedder = RealEmbeddingStep()
+        raw_events = read_jsonl(Path(LIVE_EVENTS_JSONL))
+        limit = int(os.environ.get("BRISKSNAPSHOT_LIVE_EVENT_LIMIT", "48"))
+        steps = []
+        for index, raw_event in enumerate(raw_events[:limit]):
+            steps.append(
+                {
+                    "event": embedder.execute(raw_event),
+                    "side": "left" if index % 3 == 0 else "right",
+                }
+            )
+        return steps
+
     embedder = EmbedTextSignalStep()
     primary_events, context_events = build_snapshot_demo_sources(dataset)
     source_by_id = {event.event_id: event for event in [*primary_events, *context_events]}
@@ -258,10 +277,10 @@ def _build_operator_trace(
         },
         {
             "stage": "embed",
-            "label": "Normalize + embed",
+            "label": "Attach embedding",
             "before": "raw public advisory",
-            "after": f"{len(step_event.embedding)}d deterministic vector",
-            "delta": f"source={step_event.source}",
+            "after": f"{len(step_event.embedding)}d vector",
+            "delta": _embedding_delta(step_event),
         },
         {
             "stage": "join",
@@ -321,6 +340,7 @@ class LiveReplayController:
             "operator_trace": [],
             "runtime_info": None,
             "llm_response": None,
+            "snapshot_contract": None,
             "performance": {
                 "events_per_second": 0.0,
                 "average_step_ms": 0.0,
@@ -430,6 +450,7 @@ class LiveReplayController:
                 runtime_info=runtime_info,
                 step_ms=step_ms,
             )
+            snapshot_contract = build_snapshot_contract(response).to_dict() if response is not None else None
             if operator_trace:
                 operator_trace[-1]["delta"] = f"{len(new_insights)} newly emitted insights"
 
@@ -456,6 +477,7 @@ class LiveReplayController:
                         "step_duration_ms": round(step_ms, 3),
                         "runtime_info": runtime_info,
                         "operator_trace": operator_trace,
+                        "snapshot_contract": snapshot_contract,
                         "llm_response": llm_response,
                     }
                     if response is not None
@@ -463,6 +485,7 @@ class LiveReplayController:
                 )
                 self._state["operator_trace"] = operator_trace
                 self._state["runtime_info"] = runtime_info
+                self._state["snapshot_contract"] = snapshot_contract
                 self._state["llm_response"] = llm_response
                 self._state["run_result"] = {
                     "processed_event_count": index,
