@@ -77,8 +77,8 @@ button {
 }
 
 .hero-copy h1 {
-  max-width: 12ch;
-  font-size: clamp(2.7rem, 5vw, 4.6rem);
+  max-width: 18ch;
+  font-size: clamp(2.3rem, 4vw, 3.9rem);
 }
 
 .eyebrow,
@@ -144,6 +144,73 @@ button {
 .llm-panel {
   margin-top: 22px;
   border-color: rgba(2, 132, 199, 0.18);
+}
+
+.evidence-panel {
+  margin-top: 22px;
+  border-color: rgba(15, 118, 110, 0.18);
+}
+
+.scale-table {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.scale-row {
+  display: grid;
+  grid-template-columns: 1fr 0.75fr 0.65fr 0.75fr 0.85fr 0.75fr 0.75fr;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  border: 1px solid rgba(16, 32, 43, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 0.92rem;
+}
+
+.scale-head {
+  background: rgba(15, 118, 110, 0.08);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.scale-row strong,
+.scale-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.evidence-summary > div {
+  padding: 14px;
+  border-radius: 8px;
+  background: rgba(15, 118, 110, 0.07);
+  border: 1px solid rgba(15, 118, 110, 0.11);
+}
+
+.evidence-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.evidence-summary strong {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.35;
 }
 
 .llm-response-grid {
@@ -807,7 +874,8 @@ button {
   .main-grid,
   .bottom-grid,
   .flow-lanes,
-  .llm-response-grid {
+  .llm-response-grid,
+  .evidence-summary {
     grid-template-columns: 1fr;
   }
 
@@ -866,6 +934,14 @@ button {
 
   .operator-trace-row {
     grid-template-columns: 32px 1fr;
+  }
+
+  .scale-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scale-head {
+    display: none;
   }
 
   .operator-trace-row > div:last-child {

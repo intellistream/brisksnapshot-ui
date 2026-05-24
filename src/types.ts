@@ -185,6 +185,19 @@ export interface VariantComparisonRow {
   takeaway: string;
 }
 
+export interface ScaleEvidenceRow {
+  id: string;
+  label: string;
+  events: number;
+  repeat: number;
+  activeWindow: number;
+  clusters: number;
+  contracts: number;
+  wallSeconds: number;
+  throughputPerSec: number;
+  note: string;
+}
+
 export interface BriskSnapshotScenario {
   id: string;
   label: string;

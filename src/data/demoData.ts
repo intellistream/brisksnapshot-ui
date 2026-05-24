@@ -5,6 +5,7 @@ import type {
   EventTraceStep,
   RuntimePipelineStage,
   SageFlowDemoRunResult,
+  ScaleEvidenceRow,
   VariantComparisonRow,
   VectorSnapshotInsight,
   VectorStreamEvent,
@@ -469,7 +470,7 @@ export const SCENARIOS: BriskSnapshotScenario[] = [
     accent: '#d97706',
     summary: '24 条公开漏洞情报在持久 vector runtime 中收敛为 6 个证据簇和 18 个快照洞察。',
     scenarioNote:
-      'source 是公开漏洞情报来源；event 是一条 NVD/CISA/厂商/研究记录；cluster 是 vector runtime 在 bounded window 里聚出的同一漏洞家族。',
+      'source=情报来源，event=漏洞记录，cluster=runtime 在窗口内维护的同一漏洞家族。',
     parameters: {
       windowSize: 28,
       similarityThreshold: 0.985,
@@ -481,9 +482,9 @@ export const SCENARIOS: BriskSnapshotScenario[] = [
     performance: {
       headline: '最适合现场解释“多 source + embedding + persistent runtime contract”完整闭环。',
       kpis: [
-        { label: '吞吐', value: '18.2k events/s', helper: 'medium prepared replay 的准备结果' },
-        { label: 'E2E P95', value: '11.8 ms', helper: '从进入编排层到合同可见' },
-        { label: '快照导出 P95', value: '4.6 ms', helper: 'runtime 边界导出窗口合同' },
+        { label: '吞吐', value: '64 ev/s', helper: '2,400-event replay, Python demo path' },
+        { label: '端到端墙钟', value: '37.6 s', helper: '含 SAGE 环境与 runtime 启动' },
+        { label: '活跃窗口', value: '28 records', helper: 'bounded semantic state' },
         { label: '合同数', value: '18', helper: '12 个 correlated + 6 个 emerging' },
       ],
       stageTimings: [
@@ -603,11 +604,11 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
       id: 'snapshot-ingest',
       title: '双源输入与 embedding',
       kind: 'orchestration flow',
-      detail: '编排层显式维护两个 source：主告警流提供待确认漏洞，context 流提供厂商和 CISA 证据；embedding 在进入 vector runtime 前完成。',
+      detail: '把 NVD 主告警和厂商/CISA/研究上下文统一成向量事件。',
       accent: 'stream',
       runtimeOps: ['current event source', 'active window source'],
       runtimeGraph: {
-        note: '左侧是 primary source，右侧是 context source；两边都先在编排层完成归一化与 embedding。',
+        note: '编排层只负责输入和 embedding；窗口状态不在这里维护。',
         nodes: [
           {
             id: 'snap-left-source',
@@ -633,11 +634,11 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
       id: 'snapshot-runtime',
       title: '窗口 join 与 cluster 合同',
       kind: 'vector runtime',
-      detail: '进入 service boundary 后，vector runtime 在 bounded semantic window 内执行 join，并返回 cluster、novelty 与 neighbors。',
+      detail: '持久 runtime 维护窗口，执行相似 join，并返回 pairs、neighbors、novelty。',
       accent: 'runtime',
       runtimeOps: ['windowed vector join', 'nearest neighbors', 'cluster + novelty'],
       runtimeGraph: {
-        note: '这一段是 runtime-backed semantic boundary：窗口状态留在 vector runtime 内部，只把 bounded contract 交还给编排层。',
+        note: 'runtime 是语义状态的所有者；上层只拿到 bounded contract。',
         nodes: [
           {
             id: 'snap-join',
@@ -674,7 +675,7 @@ function buildSnapshotStages(): RuntimePipelineStage[] {
       id: 'snapshot-handoff',
       title: '合同外发',
       kind: 'application handoff',
-      detail: 'upper layer 接到的是稳定的漏洞快照合同，而不是 engine 内部对象。页面展示的 cluster 就是这份合同的可视化。',
+      detail: '把 cluster_id、source_breakdown、neighbors 交给 snapshot、routing、escalation 应用。',
       accent: 'output',
       runtimeOps: ['route evidence handoff'],
     },
@@ -851,6 +852,45 @@ export const VARIANT_COMPARISON: VariantComparisonRow[] = [
   },
 ];
 
+export const SCALE_EVIDENCE: ScaleEvidenceRow[] = [
+  {
+    id: 'live',
+    label: 'Live',
+    events: 24,
+    repeat: 1,
+    activeWindow: 24,
+    clusters: 6,
+    contracts: 18,
+    wallSeconds: 1.33,
+    throughputPerSec: 18,
+    note: 'step-by-step walkthrough',
+  },
+  {
+    id: 'extended',
+    label: 'Extended',
+    events: 240,
+    repeat: 10,
+    activeWindow: 28,
+    clusters: 6,
+    contracts: 234,
+    wallSeconds: 3.47,
+    throughputPerSec: 69,
+    note: 'repeated public-event templates',
+  },
+  {
+    id: 'scale',
+    label: 'Scale',
+    events: 2400,
+    repeat: 100,
+    activeWindow: 28,
+    clusters: 6,
+    contracts: 2394,
+    wallSeconds: 37.59,
+    throughputPerSec: 64,
+    note: 'runtime handoff stress',
+  },
+];
+
 export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
   {
     id: 'snapshot',
@@ -858,8 +898,8 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     shortLabel: 'snapshot',
     accent: '#d97706',
     liveCapable: true,
-    summary: 'join 把真实公开漏洞记录收敛成 bounded snapshot contract，直接给上层应用消费。',
-    description: '适合展示 source、event、cluster 三个概念在页面上的确切语义。',
+    summary: '把同一漏洞家族的跨源证据收敛成 snapshot contract。',
+    description: '展示 source、event、cluster 三个概念的运行时含义。',
     runtimeContract: 'snapshot contract: cluster_id / source_breakdown / neighbors',
     preparedMetrics: {
       eventCount: 24,
@@ -900,8 +940,8 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     shortLabel: 'triage',
     accent: '#0f766e',
     liveCapable: false,
-    summary: 'filter + bounded window + ITopK 把相似证据翻译成具体 owner route，而不是给出一串难解释的邻居。',
-    description: '适合展示 vector runtime 的 TopK 结果如何转成编排层可消费的 route contract。',
+    summary: '把窗口证据翻译成 owner route 和 priority。',
+    description: '展示 Top-K context 如何进入 route contract。',
     runtimeContract: 'routing contract: route / priority / focus_sources',
     preparedMetrics: {
       eventCount: 24,
@@ -942,8 +982,8 @@ export const APPLICATION_PIPELINES: ApplicationPipeline[] = [
     shortLabel: 'security',
     accent: '#b91c1c',
     liveCapable: false,
-    summary: 'filter + corroborating join 把高危漏洞主题提升成 page-vulnerability-oncall 级动作，而不是停留在“相似”层。',
-    description: '适合展示 vector runtime 如何把邻居证据转成可执行升级合同。',
+    summary: '把连续跨源佐证转成 page-oncall 级动作。',
+    description: '展示 join evidence 如何进入 escalation contract。',
     runtimeContract: 'escalation contract: action / severity / corroborating neighbors',
     preparedMetrics: {
       eventCount: 28,

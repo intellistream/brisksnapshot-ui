@@ -21,9 +21,10 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SAGE_ROOT = Path("/root/SAGE/src")
-SAGE_EXAMPLES_ROOT = Path("/root/sage-examples/apps/src")
-SAGEFLOW_ROOT = Path("/root/sageFlow")
+WORKSPACE_ROOT = Path(os.environ.get("ICPP_DEMO_ROOT", ROOT.parent)).resolve()
+SAGE_ROOT = Path(os.environ.get("SAGE_ROOT", WORKSPACE_ROOT / "SAGE" / "src")).resolve()
+SAGE_EXAMPLES_ROOT = Path(os.environ.get("SAGE_EXAMPLES_ROOT", WORKSPACE_ROOT / "sage-examples" / "apps" / "src")).resolve()
+SAGEFLOW_ROOT = Path(os.environ.get("SAGEFLOW_ROOT", WORKSPACE_ROOT / "sageFlow")).resolve()
 
 for extra_path in (SAGE_ROOT, SAGE_EXAMPLES_ROOT, SAGEFLOW_ROOT):
     extra_path_str = str(extra_path)

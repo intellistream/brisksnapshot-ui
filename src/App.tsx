@@ -1,5 +1,5 @@
 import { ChangeEvent, useEffect, useState } from 'react';
-import { APPLICATION_PIPELINES, SCENARIOS } from './data/demoData';
+import { APPLICATION_PIPELINES, SCALE_EVIDENCE, SCENARIOS, VARIANT_COMPARISON } from './data/demoData';
 import type {
   ApplicationPipeline,
   ClusterSnapshot,
@@ -146,35 +146,35 @@ function buildPreparedOperatorTrace(
   return [
     {
       stage: 'ingest',
-      label: 'Source event',
+      label: 'Event',
       before: event?.source ? formatSourceName(event.source) : 'prepared replay',
       after: eventId,
       delta: event ? `severity ${event.severity.toFixed(2)} · ${event.tags.length} tags` : 'waiting',
     },
     {
       stage: 'embed',
-      label: 'Normalize + embed',
+      label: 'Embed',
       before: 'raw public advisory',
       after: `${embeddingSize}d deterministic vector`,
       delta: 'stable demo embedding',
     },
     {
       stage: 'join',
-      label: 'Vector runtime join',
+      label: 'Join',
       before: `${snapshot?.window_size ?? 0} records in window`,
       after: `${traceStep?.nearestNeighborIds.length ?? 0} nearest neighbors`,
       delta: `novelty ${traceStep?.noveltyScore.toFixed(3) ?? 'n/a'}`,
     },
     {
       stage: 'snapshot',
-      label: 'Window snapshot contract',
+      label: 'Snapshot',
       before: `${snapshot?.cluster_count ?? 0} clusters`,
       after: traceStep ? `${traceStep.clusterId} · ${traceStep.clusterSize} events` : 'no active cluster',
       delta: `${Object.keys(snapshot?.source_breakdown ?? {}).length} sources represented`,
     },
     {
       stage: 'handoff',
-      label: 'Application handoff',
+      label: 'Contract',
       before: 'runtime state',
       after: 'snapshot/routing-ready JSON',
       delta: `${activeRun.insight_count} insights available`,
@@ -216,16 +216,16 @@ function buildPreparedLlmResponse(
   const familyName = leadCluster?.top_tags.slice(0, 2).join(' / ') || currentEvent?.event_id || 'current event';
 
   return {
-    service: 'LLM-facing response service',
+    service: 'Response service',
     status: activeRun.insight_count > 0 ? 'prepared contract ready' : 'waiting for evidence',
     headline: leadCluster ? `Explain ${familyName} with ${leadCluster.size} linked reports` : 'Waiting for a window contract',
     response: leadCluster
-      ? `The application can now ask a language-model service to produce a grounded analyst answer: ${leadCluster.cluster_id} links ${leadCluster.size} reports from ${Object.keys(leadCluster.source_breakdown).length} source classes, so the answer can cite concrete evidence instead of relying on a free-form prompt.`
-      : 'Start the replay to materialize a bounded contract for the response service.',
+      ? `${leadCluster.cluster_id} links ${leadCluster.size} reports from ${Object.keys(leadCluster.source_breakdown).length} source classes. The response layer receives evidence ids, not raw runtime state.`
+      : 'Start the replay to materialize a bounded contract.',
     next_actions: [
-      'Draft a short incident summary for the response channel.',
-      'Generate a mitigation checklist grounded in the evidence ids.',
-      'Route the issue to the owner queue with an explanation of why.',
+      'Summarize incident',
+      'Draft mitigation list',
+      'Route owner queue',
     ],
     evidence_ids: evidenceIds,
     contract_type: 'snapshot',
@@ -314,7 +314,7 @@ function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
       <div className="section-head">
         <div>
           <p className="section-label">LLM Service</p>
-          <h2>上层应用真正看到的回答</h2>
+          <h2>应用合同</h2>
         </div>
         <span className="panel-note">{response.status}</span>
       </div>
@@ -347,6 +347,56 @@ function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
   );
 }
 
+function ExperimentPanel() {
+  const mainVariant = VARIANT_COMPARISON[0];
+
+  return (
+    <article className="panel evidence-panel">
+      <div className="section-head">
+        <div>
+          <p className="section-label">Evidence</p>
+          <h2>实验数据</h2>
+        </div>
+        <span className="panel-note">same demo path</span>
+      </div>
+
+      <div className="scale-table">
+        <div className="scale-row scale-head">
+          <span>run</span>
+          <span>events</span>
+          <span>window</span>
+          <span>clusters</span>
+          <span>contracts</span>
+          <span>wall</span>
+          <span>rate</span>
+        </div>
+        {SCALE_EVIDENCE.map((row) => (
+          <div className="scale-row" key={row.id}>
+            <strong>{row.label}</strong>
+            <span>{row.events.toLocaleString()}</span>
+            <span>{row.activeWindow}</span>
+            <span>{row.clusters}</span>
+            <span>{row.contracts.toLocaleString()}</span>
+            <span>{row.wallSeconds.toFixed(2)}s</span>
+            <span>{row.throughputPerSec} ev/s</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="evidence-summary">
+        <div>
+          <span>parameter check</span>
+          <strong>{mainVariant.clusterCount} clusters / {mainVariant.insightCount} contracts</strong>
+        </div>
+        <div>
+          <span>stress signal</span>
+          <strong>bounded window remains inspectable at 2,400 events</strong>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function DataflowTrace({
   rows,
   currentEvent,
@@ -372,7 +422,7 @@ function DataflowTrace({
       <div className="section-head">
         <div>
           <p className="section-label">Live Dataflow Trace</p>
-          <h2>事件怎样下发到向量运行时，再把证据交回上层</h2>
+          <h2>Pipeline</h2>
         </div>
         <span className={`flow-state ${liveRunning ? 'running' : 'idle'}`}>
           {liveRunning ? 'streaming' : 'prepared trace'}
@@ -383,17 +433,17 @@ function DataflowTrace({
         <div className="flow-lane orchestration">
           <span className="lane-label">Orchestration + application layer</span>
           <div className="flow-node wide">
-            <strong>01 Source event</strong>
+            <strong>01 Event</strong>
             <p>{currentEvent?.event_id ?? ingest?.after ?? 'waiting for input'}</p>
             <span>{ingest?.delta ?? 'public advisory, vendor note, or research record'}</span>
           </div>
           <div className="flow-node wide">
-            <strong>02 Normalize + embed</strong>
+            <strong>02 Embed</strong>
             <p>{embed?.after ?? 'deterministic vector'}</p>
             <span>{embed?.delta ?? 'embedding produced before runtime handoff'}</span>
           </div>
           <div className="flow-node wide">
-            <strong>05 Materialize contract</strong>
+            <strong>05 Contract</strong>
             <p>{snapshot?.after ?? `${activeRun.final_snapshot?.cluster_count ?? 0} clusters`}</p>
             <span>{handoff?.after ?? `${activeRun.insight_count} application outputs`}</span>
           </div>
@@ -407,12 +457,12 @@ function DataflowTrace({
         <div className="flow-lane runtime">
           <span className="lane-label">Vector runtime layer</span>
           <div className="flow-node runtime-node">
-            <strong>03 Append vector input</strong>
+            <strong>03 Append</strong>
             <p>{runtimeInfo ? `${runtimeInfo.retained_left_records}/${runtimeInfo.retained_right_records} retained` : 'runtime not started'}</p>
             <span>state stays inside the running vector window</span>
           </div>
           <div className="flow-node runtime-node">
-            <strong>04 Windowed vector join</strong>
+            <strong>04 Join</strong>
             <p>{join?.after ?? `${runtimeInfo?.emitted_pairs ?? 0} emitted pairs`}</p>
             <span>{join?.delta ?? 'pairs become evidence for the upper layer'}</span>
           </div>
@@ -636,10 +686,10 @@ function App() {
     <div className="app-shell">
       <header className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">BriskSnapshot Demo</p>
-          <h1>看公开漏洞情报如何收敛成窗口快照，再交给上层响应应用。</h1>
+          <p className="eyebrow">BriskSnapshot</p>
+          <h1>SageFlow-backed semantic windows</h1>
           <p className="hero-text">
-            source 是公开情报源，event 是一条真实漏洞或公告记录，cluster 是向量运行时窗口里聚出的同一漏洞主题。这个页面重点展示 vector update 如何进入运行时，以及 match evidence 如何回到上层应用。
+            Replay public vulnerability events, maintain the vector window in SageFlow, and hand a bounded contract to SAGE applications.
           </p>
         </div>
         <div className="metric-grid">
@@ -656,7 +706,7 @@ function App() {
           <div className="section-head">
             <div>
               <p className="section-label">Demo Control</p>
-              <h2>运行控制</h2>
+              <h2>控制</h2>
             </div>
             <span className={`status-badge ${dataMode}`}>{dataMode}</span>
           </div>
@@ -697,7 +747,7 @@ function App() {
           <div className="section-head">
             <div>
               <p className="section-label">Application Scenarios</p>
-              <h2>上层怎么消费这条流水线</h2>
+              <h2>合同类型</h2>
             </div>
           </div>
           <div className="scenario-grid">
@@ -737,6 +787,8 @@ function App() {
         runtimeInfo={runtimeInfo}
         liveRunning={dataMode === 'live' && Boolean(liveState?.running)}
       />
+
+      <ExperimentPanel />
 
       <LlmServicePanel response={llmResponse} />
 
@@ -783,7 +835,7 @@ function App() {
           <div className="section-head">
             <div>
               <p className="section-label">Runtime View</p>
-              <h2>最近输入和当前帧</h2>
+              <h2>当前事件</h2>
             </div>
             <span className="panel-note">{currentEvent?.event_id ?? '暂无事件'}</span>
           </div>
@@ -818,7 +870,7 @@ function App() {
           <div className="feed-list">
             <div className="operator-delta-card">
               <div className="operator-delta-head">
-                <strong>当前事件如何改变两层状态</strong>
+                <strong>本步状态变化</strong>
                 <span>{runtimeInfo?.mode.replace(/_/g, ' ') ?? (dataMode === 'live' ? 'waiting' : 'prepared')}</span>
               </div>
               <OperatorTraceTable rows={operatorTraceRows} />
@@ -845,7 +897,7 @@ function App() {
           <div className="section-head">
             <div>
               <p className="section-label">Snapshot</p>
-              <h2>当前窗口状态</h2>
+              <h2>窗口状态</h2>
             </div>
             <span className="panel-note">{activeRun.final_snapshot?.generated_at ?? 'n/a'}</span>
           </div>
@@ -873,7 +925,7 @@ function App() {
           <div className="section-head">
             <div>
               <p className="section-label">Outputs</p>
-              <h2>{displayPipeline.label} 对上层暴露的结果</h2>
+              <h2>{displayPipeline.label} 输出</h2>
             </div>
             <span className="panel-note">{displayOutputs.length} items</span>
           </div>
@@ -888,7 +940,7 @@ function App() {
             )}
             {hiddenOutputCount > 0 ? (
               <div className="empty-box compact-box">
-                还有 {hiddenOutputCount} 条同类输出已折叠，论文截图建议展示代表性合同而不是完整日志。
+                {hiddenOutputCount} 条同类输出已折叠。
               </div>
             ) : null}
           </div>
