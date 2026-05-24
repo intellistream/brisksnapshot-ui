@@ -19,7 +19,7 @@ npm run dev
 
 ## 真实实时 demo
 
-这个仓库现在支持直接接到真实的 SageFlow demo，而不是只看内置假数据。高标准提交路径应使用真实公开数据集、真实 embedding cache 和 vLLM/OpenAI-compatible chat 服务。
+这个仓库现在支持直接接到真实的 SageFlow demo，而不是只看内置假数据。高标准提交路径应使用真实公开数据集、真实 embedding cache 和 OpenAI-compatible LLM API。
 
 先启动实时后端：
 
@@ -51,15 +51,18 @@ SageFlow runtime graph 统计和每步 operator delta。
 BRISKSNAPSHOT_LIVE_DATASET=medium BRISKSNAPSHOT_LIVE_PORT=8765 npm run backend
 ```
 
-使用真实公开数据集和 vLLM 时，配置如下：
+使用真实公开数据集和 OpenAI-compatible LLM API 时，配置如下。当前 demo 推荐智谱
+GLM，LLM 延迟和 token 用量会在 UI 中单独展示，不混入 SageFlow runtime 指标：
 
 ```bash
 PYTHONPATH=/path/to/SAGE/src:/path/to/sage-examples/apps/src:/path/to/sageFlow/build/lib \
 SAGEFLOW_ROOT=/path/to/sageFlow \
-BRISKSNAPSHOT_LIVE_EVENTS_JSONL=/path/to/sage-examples/data/icpp_demo/cisa_kev_1k/events.jsonl \
-SAGEFLOW_DEMO_EMBEDDING_CACHE=/path/to/sage-examples/data/icpp_demo/cisa_kev_1k/embeddings.jsonl \
-SAGEFLOW_DEMO_LLM_BASE_URL=http://127.0.0.1:8000/v1 \
-SAGEFLOW_DEMO_LLM_MODEL=Qwen/Qwen2.5-3B-Instruct \
+BRISKSNAPSHOT_LIVE_EVENTS_JSONL=/path/to/sage-examples/data/icpp_demo/vuln_public_100/events.jsonl \
+SAGEFLOW_DEMO_EMBEDDING_CACHE=/path/to/sage-examples/data/icpp_demo/vuln_public_100/embeddings.jsonl \
+SAGEFLOW_DEMO_LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4 \
+SAGEFLOW_DEMO_LLM_MODEL=glm-4.5 \
+SAGEFLOW_DEMO_LLM_PROVIDER=zhipu \
+SAGEFLOW_DEMO_LLM_API_KEY=<your-api-key> \
 python backend/live_demo_server.py
 ```
 

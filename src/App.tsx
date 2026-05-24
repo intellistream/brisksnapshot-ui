@@ -326,7 +326,7 @@ function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
         <div className="llm-answer">
           <span>{response.service}</span>
           <strong>{response.headline}</strong>
-          <p>{response.response || response.error || '配置 vLLM 后这里显示真实生成结果。'}</p>
+          <p>{response.response || response.error || '配置 LLM API 后这里显示真实生成结果。'}</p>
           <div className="llm-meta-row">
             {response.model ? <span>{response.model}</span> : null}
             {typeof response.latency_ms === 'number' ? <span>{response.latency_ms.toFixed(1)} ms</span> : null}

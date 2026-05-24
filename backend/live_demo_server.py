@@ -182,7 +182,7 @@ def _build_llm_response(
         status = answer.status
 
     return {
-        "service": "vLLM/OpenAI-compatible chat",
+        "service": "OpenAI-compatible LLM API",
         "status": status,
         "headline": answer.headline if answer is not None else f"{contract.contract_type}: {contract.cluster.cluster_id}",
         "response": answer.answer if answer is not None else "",
