@@ -31,6 +31,11 @@ for extra_path in (SAGE_ROOT, SAGE_EXAMPLES_ROOT, SAGEFLOW_ROOT):
     if extra_path.exists() and extra_path_str not in sys.path:
         sys.path.insert(0, extra_path_str)
 
+from sage.apps.sageflow_service_demo.config import (
+    apply_runtime_environment,
+    load_demo_config,
+    resolve_config_path,
+)
 from sage.apps.sageflow_service_demo.adapter import InMemorySageFlowSnapshotAdapter
 from sage.apps.sageflow_service_demo.demo_data import (
     build_demo_summary,
@@ -44,6 +49,22 @@ from sage.apps.sageflow_service_demo.llm import generate_answer_from_contract
 from sage.apps.sageflow_service_demo.operators import EmbedTextSignalStep, RealEmbeddingStep
 from sage.apps.sageflow_service_demo.models import SageFlowServiceResponse
 
+
+DEFAULT_DEMO_CONFIG = WORKSPACE_ROOT / "sage-examples" / "configs" / "icpp_demo_zhipu.json"
+DEMO_CONFIG_PATH = Path(os.environ.get("BRISKSNAPSHOT_DEMO_CONFIG", DEFAULT_DEMO_CONFIG)).expanduser()
+DEMO_CONFIG, _DEMO_CONFIG_RESOLVED_PATH = load_demo_config(DEMO_CONFIG_PATH) if DEMO_CONFIG_PATH.exists() else ({}, None)
+apply_runtime_environment(DEMO_CONFIG)
+
+_DEMO_CONFIG_PATHS = DEMO_CONFIG.get("paths") if isinstance(DEMO_CONFIG.get("paths"), dict) else {}
+_DEMO_CONFIG_LIVE = DEMO_CONFIG.get("live_demo") if isinstance(DEMO_CONFIG.get("live_demo"), dict) else {}
+_CONFIG_EVENTS_JSONL = resolve_config_path(_DEMO_CONFIG_PATHS.get("events"), _DEMO_CONFIG_RESOLVED_PATH)
+_CONFIG_EMBEDDING_CACHE = resolve_config_path(_DEMO_CONFIG_PATHS.get("embedding_cache"), _DEMO_CONFIG_RESOLVED_PATH)
+if _CONFIG_EVENTS_JSONL is not None:
+    os.environ.setdefault("BRISKSNAPSHOT_LIVE_EVENTS_JSONL", str(_CONFIG_EVENTS_JSONL))
+if _CONFIG_EMBEDDING_CACHE is not None:
+    os.environ.setdefault("SAGEFLOW_DEMO_EMBEDDING_CACHE", str(_CONFIG_EMBEDDING_CACHE))
+if _DEMO_CONFIG_LIVE.get("event_limit") is not None:
+    os.environ.setdefault("BRISKSNAPSHOT_LIVE_EVENT_LIMIT", str(_DEMO_CONFIG_LIVE["event_limit"]))
 
 DEFAULT_LIVE_DATASET = os.environ.get("BRISKSNAPSHOT_LIVE_DATASET", "medium")
 LIVE_EVENTS_JSONL = os.environ.get("BRISKSNAPSHOT_LIVE_EVENTS_JSONL")
