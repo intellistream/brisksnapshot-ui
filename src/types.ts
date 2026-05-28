@@ -8,14 +8,18 @@ export interface VectorStreamEvent {
   severity: number;
   tags: string[];
   embedding?: number[];
+  side?: string;
+  cluster_id?: string;
   metadata?: Record<string, unknown>;
 }
 
 export interface NearestNeighbor {
   event_id: string;
   source: string;
-  similarity: number;
+  similarity?: number | null;
   summary: string;
+  relation?: string;
+  cluster_id?: string;
 }
 
 export interface VectorSnapshotInsight {
@@ -57,43 +61,59 @@ export interface SageFlowDemoRunResult {
 }
 
 export interface RuntimeInfo {
-  mode: string;
-  graph_id: string;
-  uptime_ms: number;
-  accepted_events: number;
-  emitted_pairs: number;
-  retained_left_records: number;
-  retained_right_records: number;
-  queue_left_size: number;
-  queue_right_size: number;
+  mode?: string;
+  graph_id?: string;
+  uptime_ms?: number;
+  accepted_events?: number;
+  emitted_pairs?: number;
+  retained_left_records?: number;
+  retained_right_records?: number;
+  queue_left_size?: number;
+  queue_right_size?: number;
+  queued_left_records?: number;
+  queued_right_records?: number;
+  stream_left_records?: number;
+  stream_right_records?: number;
+  active_window_records?: number;
+  join_method?: string;
+  similarity_threshold?: number;
+  window_size?: number;
+  window_size_ms?: number;
+  parallelism?: number;
 }
 
 export interface LlmServiceResponse {
   service: string;
+  provider?: string;
   status: string;
   headline: string;
   response: string;
+  answer?: string;
   next_actions: string[];
   evidence_ids: string[];
   contract_type: string;
   contract?: SnapshotContract;
   model?: string;
   base_url?: string;
+  base_url_host?: string | null;
+  selected_model_id?: string | null;
   latency_ms?: number | null;
   prompt_hash?: string;
   prompt_tokens?: number | null;
   completion_tokens?: number | null;
   error?: string | null;
+  template_fallback?: boolean;
 }
 
 export interface SnapshotContract {
   contract_id: string;
   latest_event_id: string;
-  query_event: VectorStreamEvent;
-  neighbors: NearestNeighbor[];
-  cluster: ClusterSnapshot;
+  query_event?: VectorStreamEvent;
+  neighbors?: NearestNeighbor[];
+  cluster?: ClusterSnapshot;
   runtime: RuntimeInfo | null;
   contract_type: string;
+  evidence_ids?: string[];
 }
 
 export interface LlmGenerationResult {
@@ -118,6 +138,7 @@ export interface OperatorTraceRow {
   before: string;
   after: string;
   delta: string;
+  latency_ms?: number | null;
 }
 
 export interface EventTraceStep {
@@ -263,10 +284,85 @@ export interface LiveCurrentResponse {
   window_snapshot: SageFlowWindowSnapshot;
   emitted_insights: VectorSnapshotInsight[];
   step_duration_ms: number;
+  stage_latency_ms?: Record<string, number | null>;
   runtime_info?: RuntimeInfo;
   operator_trace?: OperatorTraceRow[];
   snapshot_contract?: SnapshotContract | null;
   llm_response?: LlmServiceResponse | null;
+}
+
+export interface LlmModelOption {
+  id: string;
+  label: string;
+  provider?: string | null;
+  model?: string | null;
+  base_url_host?: string | null;
+  enabled: boolean;
+  reason?: string | null;
+}
+
+export interface LiveDemoConfig {
+  dataset_id?: string | null;
+  dataset_label?: string | null;
+  dataset_path?: string | null;
+  events_path?: string | null;
+  embedding_cache_path?: string | null;
+  event_limit?: number | null;
+  source_event_count?: number | null;
+  embedding_model?: string | null;
+  embedding_dim?: number | null;
+  join_method?: string | null;
+  similarity_threshold?: number | null;
+  window_size?: number | null;
+  parallelism?: number | null;
+  available_join_methods?: string[] | null;
+  available_parallelism?: number[] | null;
+  available_window_sizes?: number[] | null;
+  available_event_limits?: number[] | null;
+  recommended_similarity_threshold?: number | null;
+  recommended_window_size?: number | null;
+  runtime_config_source?: string | null;
+  runtime_experiment?: string | null;
+  llm_model_id?: string | null;
+  llm_model_options?: LlmModelOption[] | null;
+  llm_provider?: string | null;
+  llm_model?: string | null;
+  llm_base_url?: string | null;
+  llm_base_url_host?: string | null;
+  experiment_summary_path?: string | null;
+}
+
+export interface RuntimeControlConfig {
+  join_method: string;
+  similarity_threshold: number;
+  window_size: number;
+  event_limit: number;
+  parallelism: number;
+  llm_model_id: string;
+}
+
+export interface ExperimentSummaryRun {
+  source_path: string;
+  run_id?: string;
+  dataset_name?: string;
+  event_count?: number | null;
+  embedding_model?: string | null;
+  embedding_dim?: number | null;
+  join_method?: string | null;
+  similarity_threshold?: number | null;
+  window_size?: number | null;
+  parallelism?: number | null;
+  throughput_events_per_sec?: number | null;
+  emitted_pairs?: number | null;
+  answer_evidence_faithfulness?: number | null;
+  generated_llm_answers?: number | null;
+  template_fallback_answers?: number | null;
+  join_p50_ms?: number | null;
+  join_p95_ms?: number | null;
+  end_to_end_p50_ms?: number | null;
+  end_to_end_p95_ms?: number | null;
+  llm_p50_ms?: number | null;
+  llm_p95_ms?: number | null;
 }
 
 export interface LiveDemoState {
@@ -291,9 +387,12 @@ export interface LiveDemoState {
     average_step_ms: number;
   };
   demo_summary: {
+    dataset?: string;
     event_count: number;
     source_count: number;
     high_severity_events: number;
+    [key: string]: unknown;
   };
+  config?: LiveDemoConfig;
   error: string | null;
 }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "backend": "python backend/live_demo_server.py",
+    "backend": "sh -c 'if [ -x .venv/bin/python ]; then .venv/bin/python backend/live_demo_server.py; else python3 backend/live_demo_server.py; fi'",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build",
     "preview": "vite preview"
   },

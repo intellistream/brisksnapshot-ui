@@ -1,581 +1,166 @@
-import { ChangeEvent, useEffect, useState } from 'react';
-import { APPLICATION_PIPELINES, SCALE_EVIDENCE, SCENARIOS, VARIANT_COMPARISON } from './data/demoData';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ClusterEvidencePanel } from './components/ClusterEvidencePanel';
+import { ContractInspector } from './components/ContractInspector';
+import { EventStreamTable } from './components/EventStreamTable';
+import { ExperimentSummaryPanel } from './components/ExperimentSummaryPanel';
+import { GeneratorOutputPanel } from './components/GeneratorOutputPanel';
+import {
+  type BackendStatus,
+  type ConsoleDataMode,
+  LiveStatusBar,
+} from './components/LiveStatusBar';
+import { MetricsPanel } from './components/MetricsPanel';
+import { NeighborEvidencePanel } from './components/NeighborEvidencePanel';
+import { RunDashboard } from './components/RunDashboard';
+import { type GlobalPipelineStage, SageGlobalPipeline } from './components/SageGlobalPipeline';
+import { SageFlowZoomPipeline } from './components/SageFlowZoomPipeline';
+import { SCENARIOS } from './data/demoData';
+import {
+  annotatePreparedEvents,
+  buildPreparedContract,
+  buildPreparedLlmResponse,
+  contractEvidenceIds,
+  activeWindowRecords,
+  streamLeftRecords,
+  streamRightRecords,
+} from './lib/demoTransforms';
+import { fetchLiveState, postLiveCommand } from './lib/liveApi';
 import type {
-  ApplicationPipeline,
   ClusterSnapshot,
-  EventTraceStep,
-  LlmServiceResponse,
+  LiveCurrentResponse,
+  LiveDemoConfig,
   LiveDemoState,
+  LlmServiceResponse,
+  NearestNeighbor,
   OperatorTraceRow,
+  RuntimeControlConfig,
   RuntimeInfo,
-  RuntimePipelineStage,
   SageFlowDemoRunResult,
+  SnapshotContract,
   VectorStreamEvent,
 } from './types';
 
-const LIVE_API_ROOT =
-  window.location.hostname === '[::1]' || window.location.hostname === '::1'
-    ? 'http://[::1]:8765'
-    : 'http://127.0.0.1:8765';
 const BASELINE_SCENARIO = SCENARIOS[0];
-
 const EMPTY_RUN_RESULT: SageFlowDemoRunResult = {
   processed_event_count: 0,
   insight_count: 0,
   insights: [],
   final_snapshot: null,
 };
-
-type DataMode = 'scenario' | 'import' | 'live';
-
-type DisplayOutput = {
-  id: string;
-  title: string;
-  summary: string;
-  tone: string;
-  meta: string;
+const DEFAULT_RUNTIME_CONFIG: RuntimeControlConfig = {
+  join_method: 'clustered_join',
+  similarity_threshold: 0.5,
+  window_size: 24,
+  event_limit: 48,
+  parallelism: 1,
+  llm_model_id: '',
 };
-
-function formatPercent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
-function formatSourceName(source: string): string {
-  return source.replace(/_/g, ' ');
-}
-
-function tryParseRunResult(payload: unknown): SageFlowDemoRunResult | null {
-  if (!payload || typeof payload !== 'object') {
-    return null;
-  }
-
-  const candidate = payload as Record<string, unknown>;
-  if (typeof candidate.processed_event_count !== 'number') {
-    return null;
-  }
-  if (typeof candidate.insight_count !== 'number') {
-    return null;
-  }
-  if (!Array.isArray(candidate.insights)) {
-    return null;
-  }
-  if (candidate.final_snapshot !== null && typeof candidate.final_snapshot !== 'object') {
-    return null;
-  }
-
-  return candidate as unknown as SageFlowDemoRunResult;
-}
-
-function tryParseLiveState(payload: unknown): LiveDemoState | null {
-  if (!payload || typeof payload !== 'object') {
-    return null;
-  }
-
-  const candidate = payload as Record<string, unknown>;
-  if (typeof candidate.current_step !== 'number') {
-    return null;
-  }
-  if (!Array.isArray(candidate.events)) {
-    return null;
-  }
-  if (!candidate.run_result || typeof candidate.run_result !== 'object') {
-    return null;
-  }
-
-  return candidate as unknown as LiveDemoState;
-}
-
-async function fetchLiveState(): Promise<LiveDemoState> {
-  const response = await fetch(`${LIVE_API_ROOT}/api/live/state`);
-  if (!response.ok) {
-    throw new Error(`live state http ${response.status}`);
-  }
-  const payload = tryParseLiveState(await response.json());
-  if (!payload) {
-    throw new Error('invalid live state payload');
-  }
-  return payload;
-}
-
-async function postLiveCommand(path: string, payload: Record<string, unknown> = {}): Promise<LiveDemoState> {
-  const response = await fetch(`${LIVE_API_ROOT}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error(`live command http ${response.status}`);
-  }
-  const parsed = tryParseLiveState(await response.json());
-  if (!parsed) {
-    throw new Error('invalid live command payload');
-  }
-  return parsed;
-}
-
-function clusterTone(cluster: ClusterSnapshot): string {
-  if (cluster.average_severity >= 0.92) {
-    return 'critical';
-  }
-  if (cluster.average_severity >= 0.78) {
-    return 'high';
-  }
-  if (cluster.average_severity >= 0.65) {
-    return 'medium';
-  }
-  return 'low';
-}
-
-function getAnimatedStageIndex<T>(animationTick: number, stages: T[]): number {
-  if (stages.length === 0) {
-    return -1;
-  }
-  return Math.floor(animationTick / 700) % stages.length;
-}
-
-function buildPreparedOperatorTrace(
-  event: VectorStreamEvent | null,
-  activeRun: SageFlowDemoRunResult,
-  traceStep: EventTraceStep | null,
-): OperatorTraceRow[] {
-  const snapshot = activeRun.final_snapshot;
-  const eventId = event?.event_id ?? snapshot?.latest_event_id ?? 'waiting';
-  const embeddingSize = event?.embedding?.length ?? 512;
-  return [
-    {
-      stage: 'ingest',
-      label: 'Event',
-      before: event?.source ? formatSourceName(event.source) : 'prepared replay',
-      after: eventId,
-      delta: event ? `severity ${event.severity.toFixed(2)} · ${event.tags.length} tags` : 'waiting',
-    },
-    {
-      stage: 'embed',
-      label: 'Embed',
-      before: 'raw public advisory',
-      after: `${embeddingSize}d vector`,
-      delta: dataModeLabelForPreparedEmbedding(activeRun),
-    },
-    {
-      stage: 'join',
-      label: 'Join',
-      before: `${snapshot?.window_size ?? 0} records in window`,
-      after: `${traceStep?.nearestNeighborIds.length ?? 0} nearest neighbors`,
-      delta: `novelty ${traceStep?.noveltyScore.toFixed(3) ?? 'n/a'}`,
-    },
-    {
-      stage: 'snapshot',
-      label: 'Snapshot',
-      before: `${snapshot?.cluster_count ?? 0} clusters`,
-      after: traceStep ? `${traceStep.clusterId} · ${traceStep.clusterSize} events` : 'no active cluster',
-      delta: `${Object.keys(snapshot?.source_breakdown ?? {}).length} sources represented`,
-    },
-    {
-      stage: 'handoff',
-      label: 'Contract',
-      before: 'runtime state',
-      after: 'snapshot/routing-ready JSON',
-      delta: `${activeRun.insight_count} insights available`,
-    },
-  ];
-}
-
-function buildDisplayOutputs(
-  dataMode: DataMode,
-  pipeline: ApplicationPipeline,
-  activeRun: SageFlowDemoRunResult,
-): DisplayOutput[] {
-  if (dataMode !== 'scenario' || pipeline.id === 'snapshot') {
-    return activeRun.insights.map((insight) => ({
-      id: insight.insight_id,
-      title: insight.title,
-      summary: insight.summary,
-      tone: insight.severity,
-      meta: `${insight.insight_type} · ${insight.related_cluster_id ?? 'no cluster'}`,
-    }));
-  }
-
-  return pipeline.outcomes.map((outcome) => ({
-    id: outcome.id,
-    title: outcome.title,
-    summary: outcome.detail,
-    tone: outcome.tone,
-    meta: pipeline.shortLabel,
-  }));
-}
-
-function buildPreparedLlmResponse(
-  activeRun: SageFlowDemoRunResult,
-  currentEvent: VectorStreamEvent | null,
-): LlmServiceResponse {
-  const snapshot = activeRun.final_snapshot;
-  const leadCluster = snapshot?.hot_clusters[0] ?? null;
-  const evidenceIds = leadCluster?.member_ids.slice(0, 4) ?? (currentEvent ? [currentEvent.event_id] : []);
-  const familyName = leadCluster?.top_tags.slice(0, 2).join(' / ') || currentEvent?.event_id || 'current event';
-
-  return {
-    service: 'Prepared contract preview',
-    status: activeRun.insight_count > 0 ? 'prepared evidence contract' : 'waiting for evidence',
-    headline: leadCluster ? `Explain ${familyName} with ${leadCluster.size} linked reports` : 'Waiting for a window contract',
-    response: leadCluster
-      ? `${leadCluster.cluster_id} links ${leadCluster.size} reports from ${Object.keys(leadCluster.source_breakdown).length} source classes. The response layer receives evidence ids, not raw runtime state.`
-      : 'Start the replay to materialize a bounded contract.',
-    next_actions: [
-      'Summarize incident',
-      'Draft mitigation list',
-      'Route owner queue',
-    ],
-    evidence_ids: evidenceIds,
-    contract_type: 'snapshot',
-  };
-}
-
-function dataModeLabelForPreparedEmbedding(activeRun: SageFlowDemoRunResult): string {
-  return activeRun.contracts?.length ? 'cached embedding contract' : 'prepared fixture embedding';
-}
-
-type StageRuntimeContext = {
-  currentEventId: string;
-  stateRecords: number;
-  outputCount: number;
-  neighborCount: number;
-  noveltyScore: number | null;
-  routeCount: number;
-  criticalCount: number;
-};
-
-function getRuntimeMetric(metricKey: string, context: StageRuntimeContext): string {
-  if (metricKey === 'current event source') {
-    return context.currentEventId;
-  }
-  if (metricKey === 'active window source') {
-    return `${context.stateRecords} records in window`;
-  }
-  if (metricKey === 'windowed vector join') {
-    return `${context.neighborCount} join hits`;
-  }
-  if (metricKey === 'nearest neighbors') {
-    return `${context.neighborCount} neighbors`;
-  }
-  if (metricKey === 'cluster + novelty') {
-    return `${context.outputCount} outputs · novelty ${context.noveltyScore?.toFixed(3) ?? 'n/a'}`;
-  }
-  if (metricKey === 'filter hot candidates') {
-    return `${context.stateRecords} candidates after filter`;
-  }
-  if (metricKey === 'bounded window') {
-    return `${context.stateRecords} retained context records`;
-  }
-  if (metricKey === 'itopk context') {
-    return `${context.routeCount} representative routes`;
-  }
-  if (metricKey === 'route evidence handoff') {
-    return 'route / priority / sources';
-  }
-  if (metricKey === 'filter security candidates') {
-    return `${context.stateRecords} security-tagged records scanned`;
-  }
-  if (metricKey === 'window join corroboration') {
-    return `${context.criticalCount} escalations with evidence`;
-  }
-  if (metricKey === 'risk scoring') {
-    return 'risk score -> severity';
-  }
-  if (metricKey === 'escalation signal') {
-    return 'action / severity / neighbors';
-  }
-  return 'waiting';
-}
-
-function RuntimeStatGrid({ runtimeInfo }: { runtimeInfo: RuntimeInfo | null }) {
-  return (
-    <div className="runtime-stat-grid">
-      <div>
-        <span>graph</span>
-        <strong>{runtimeInfo?.graph_id ?? 'not started'}</strong>
-      </div>
-      <div>
-        <span>mode</span>
-        <strong>{runtimeInfo?.mode.replace(/_/g, ' ') ?? 'idle'}</strong>
-      </div>
-      <div>
-        <span>accepted</span>
-        <strong>{runtimeInfo?.accepted_events ?? 0}</strong>
-      </div>
-      <div>
-        <span>join pairs</span>
-        <strong>{runtimeInfo?.emitted_pairs ?? 0}</strong>
-      </div>
-    </div>
-  );
-}
-
-function LlmServicePanel({ response }: { response: LlmServiceResponse }) {
-  return (
-    <article className="panel llm-panel">
-      <div className="section-head">
-        <div>
-          <p className="section-label">LLM Service</p>
-          <h2>应用合同</h2>
-        </div>
-        <span className="panel-note">{response.status}</span>
-      </div>
-      <div className="llm-response-grid">
-        <div className="llm-answer">
-          <span>{response.service}</span>
-          <strong>{response.headline}</strong>
-          <p>{response.response || response.error || '配置 LLM API 后这里显示真实生成结果。'}</p>
-          <div className="llm-meta-row">
-            {response.model ? <span>{response.model}</span> : null}
-            {typeof response.latency_ms === 'number' ? <span>{response.latency_ms.toFixed(1)} ms</span> : null}
-            {response.prompt_hash ? <span>prompt {response.prompt_hash}</span> : null}
-          </div>
-        </div>
-        <div className="llm-actions">
-          <span>Controls</span>
-          {response.next_actions.map((action) => (
-            <div className="action-row" key={action}>
-              {action}
-            </div>
-          ))}
-        </div>
-        <div className="llm-evidence">
-          <span>{response.contract_type} contract evidence</span>
-          <div className="tag-row compact">
-            {response.evidence_ids.map((id) => (
-              <span className="member-pill" key={id}>
-                {id}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function ExperimentPanel() {
-  const mainVariant = VARIANT_COMPARISON[0];
-
-  return (
-    <article className="panel evidence-panel">
-      <div className="section-head">
-        <div>
-          <p className="section-label">Evidence</p>
-          <h2>实验数据</h2>
-        </div>
-        <span className="panel-note">same demo path</span>
-      </div>
-
-      <div className="scale-table">
-        <div className="scale-row scale-head">
-          <span>run</span>
-          <span>events</span>
-          <span>window</span>
-          <span>clusters</span>
-          <span>contracts</span>
-          <span>wall</span>
-          <span>rate</span>
-        </div>
-        {SCALE_EVIDENCE.map((row) => (
-          <div className="scale-row" key={row.id}>
-            <strong>{row.label}</strong>
-            <span>{row.events.toLocaleString()}</span>
-            <span>{row.activeWindow}</span>
-            <span>{row.clusters}</span>
-            <span>{row.contracts.toLocaleString()}</span>
-            <span>{row.wallSeconds.toFixed(2)}s</span>
-            <span>{row.throughputPerSec} ev/s</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="evidence-summary">
-        <div>
-          <span>parameter check</span>
-          <strong>{mainVariant.clusterCount} clusters / {mainVariant.insightCount} contracts</strong>
-        </div>
-        <div>
-          <span>stress signal</span>
-          <strong>bounded window remains inspectable at 2,400 events</strong>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function DataflowTrace({
-  rows,
-  currentEvent,
-  activeRun,
-  runtimeInfo,
-  liveRunning,
-}: {
-  rows: OperatorTraceRow[];
-  currentEvent: VectorStreamEvent | null;
-  activeRun: SageFlowDemoRunResult;
-  runtimeInfo: RuntimeInfo | null;
-  liveRunning: boolean;
-}) {
-  const rowByStage = new Map(rows.map((row) => [row.stage, row]));
-  const ingest = rowByStage.get('ingest');
-  const embed = rowByStage.get('embed');
-  const join = rowByStage.get('join');
-  const snapshot = rowByStage.get('snapshot');
-  const handoff = rowByStage.get('handoff');
-
-  return (
-    <article className="panel flow-panel">
-      <div className="section-head">
-        <div>
-          <p className="section-label">Live Dataflow Trace</p>
-          <h2>Pipeline</h2>
-        </div>
-        <span className={`flow-state ${liveRunning ? 'running' : 'idle'}`}>
-          {liveRunning ? 'streaming' : 'prepared trace'}
-        </span>
-      </div>
-
-      <div className="flow-lanes">
-        <div className="flow-lane orchestration">
-          <span className="lane-label">Orchestration + application layer</span>
-          <div className="flow-node wide">
-            <strong>01 Event</strong>
-            <p>{currentEvent?.event_id ?? ingest?.after ?? 'waiting for input'}</p>
-            <span>{ingest?.delta ?? 'public advisory, vendor note, or research record'}</span>
-          </div>
-          <div className="flow-node wide">
-            <strong>02 Embed</strong>
-            <p>{embed?.after ?? 'embedding pending'}</p>
-            <span>{embed?.delta ?? 'embedding produced before runtime handoff'}</span>
-          </div>
-          <div className="flow-node wide">
-            <strong>05 Contract</strong>
-            <p>{snapshot?.after ?? `${activeRun.final_snapshot?.cluster_count ?? 0} clusters`}</p>
-            <span>{handoff?.after ?? `${activeRun.insight_count} application outputs`}</span>
-          </div>
-        </div>
-
-        <div className="flow-transfer">
-          <span className="down">vector update</span>
-          <span className="up">match evidence</span>
-        </div>
-
-        <div className="flow-lane runtime">
-          <span className="lane-label">Vector runtime layer</span>
-          <div className="flow-node runtime-node">
-            <strong>03 Append</strong>
-            <p>{runtimeInfo ? `${runtimeInfo.retained_left_records}/${runtimeInfo.retained_right_records} retained` : 'runtime not started'}</p>
-            <span>state stays inside the running vector window</span>
-          </div>
-          <div className="flow-node runtime-node">
-            <strong>04 Join</strong>
-            <p>{join?.after ?? `${runtimeInfo?.emitted_pairs ?? 0} emitted pairs`}</p>
-            <span>{join?.delta ?? 'pairs become evidence for the upper layer'}</span>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function OperatorTraceTable({ rows }: { rows: OperatorTraceRow[] }) {
-  if (!rows.length) {
-    return <div className="empty-box compact-box">等待事件进入 pipeline。</div>;
-  }
-
-  return (
-    <div className="operator-trace-list">
-      {rows.map((row, index) => (
-        <div className="operator-trace-row" key={`${row.stage}-${index}`}>
-          <span className="operator-step">0{index + 1}</span>
-          <div>
-            <strong>{row.label}</strong>
-            <p>{row.before}</p>
-          </div>
-          <div>
-            <span>{row.after}</span>
-            <p>{row.delta}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function App() {
-  const [dataMode, setDataMode] = useState<DataMode>('scenario');
-  const [selectedPipelineId, setSelectedPipelineId] = useState<ApplicationPipeline['id']>('snapshot');
-  const [importedRun, setImportedRun] = useState<SageFlowDemoRunResult | null>(null);
+  const [mode, setMode] = useState<ConsoleDataMode>('live');
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('disconnected');
   const [liveState, setLiveState] = useState<LiveDemoState | null>(null);
-  const [animationTick, setAnimationTick] = useState(0);
-  const [importMessage, setImportMessage] = useState('当前展示预置样例。');
-  const [liveMessage, setLiveMessage] = useState('后端未连接。');
+  const [statusMessage, setStatusMessage] = useState('Connecting to live backend...');
+  const [frameIntervalMs, setFrameIntervalMs] = useState(900);
+  const [zoomed, setZoomed] = useState(true);
+  const [showRuntimeCounters, setShowRuntimeCounters] = useState(true);
+  const [runtimeConfig, setRuntimeConfig] = useState<RuntimeControlConfig>(DEFAULT_RUNTIME_CONFIG);
+  const [autoFollow, setAutoFollow] = useState(true);
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [severityFilter, setSeverityFilter] = useState('all');
+  const [pinnedClusterId, setPinnedClusterId] = useState<string | null>(null);
+  const [pairDelta, setPairDelta] = useState<number | null>(null);
+  const previousPairCountRef = useRef<number | null>(null);
+  const runtimeConfigTouchedRef = useRef(false);
 
-  const selectedPipeline =
-    APPLICATION_PIPELINES.find((item) => item.id === selectedPipelineId) ?? APPLICATION_PIPELINES[0];
-  const displayPipeline = dataMode === 'scenario' ? selectedPipeline : APPLICATION_PIPELINES[0];
-  const activeRun = dataMode === 'live' ? liveState?.run_result ?? EMPTY_RUN_RESULT : importedRun ?? BASELINE_SCENARIO.runResult;
-  const activeEvents = dataMode === 'live' ? liveState?.events ?? [] : BASELINE_SCENARIO.events;
-  const currentEvent: VectorStreamEvent | null =
-    dataMode === 'live'
-      ? liveState?.current_response?.event ?? activeEvents[activeEvents.length - 1] ?? null
-      : activeEvents[activeEvents.length - 1] ?? null;
-  const displayOutputs = buildDisplayOutputs(dataMode, displayPipeline, activeRun);
-  const visibleOutputs = displayOutputs.slice(0, dataMode === 'scenario' ? 6 : 8);
-  const hiddenOutputCount = Math.max(displayOutputs.length - visibleOutputs.length, 0);
-  const activeStageIndex =
-    dataMode === 'live' && liveState?.running
-      ? getAnimatedStageIndex(animationTick, displayPipeline.operatorStages)
-      : activeRun.processed_event_count > 0 || dataMode === 'scenario'
-        ? displayPipeline.operatorStages.length - 1
-        : -1;
-  const sourceEntries = Object.entries(activeRun.final_snapshot?.source_breakdown ?? {});
-  const recentEvents = activeEvents.slice(-5).reverse();
-  const modeMessage = dataMode === 'live' ? liveMessage : importMessage;
-  const progressValue =
-    dataMode === 'live'
-      ? `${liveState?.current_step ?? 0}/${liveState?.total_steps ?? BASELINE_SCENARIO.events.length}`
-      : String(displayPipeline.preparedMetrics.eventCount);
-  const stateValue =
-    dataMode === 'live' || dataMode === 'import'
-      ? String(activeRun.final_snapshot?.window_size ?? 0)
-      : String(displayPipeline.preparedMetrics.stateRecords);
-  const outputValue =
-    dataMode === 'live' || dataMode === 'import'
-      ? String(activeRun.insight_count)
-      : String(displayPipeline.preparedMetrics.outputCount);
-  const latestValue =
-    dataMode === 'live' || dataMode === 'import'
-      ? activeRun.final_snapshot?.latest_event_id ?? 'n/a'
-      : displayPipeline.preparedMetrics.currentToken;
-  const runtimeContext: StageRuntimeContext = {
-    currentEventId: currentEvent?.event_id ?? latestValue,
-    stateRecords: Number(stateValue) || 0,
-    outputCount: Number(outputValue) || 0,
-    neighborCount: liveState?.current_response?.nearest_neighbors.length ?? 0,
-    noveltyScore: liveState?.current_response?.novelty_score ?? null,
-    routeCount: displayPipeline.outcomes.length,
-    criticalCount: displayPipeline.outcomes.filter((item) => item.tone === 'critical').length,
-  };
-  const preparedTraceStep = BASELINE_SCENARIO.trace[BASELINE_SCENARIO.trace.length - 1] ?? null;
-  const runtimeInfo = liveState?.runtime_info ?? liveState?.current_response?.runtime_info ?? null;
-  const operatorTraceRows =
-    dataMode === 'live'
-      ? liveState?.operator_trace ?? liveState?.current_response?.operator_trace ?? []
-      : buildPreparedOperatorTrace(currentEvent, activeRun, preparedTraceStep);
+  const liveConnected = backendStatus === 'connected' && liveState !== null;
+  const effectiveMode: ConsoleDataMode = mode === 'live' && liveConnected ? 'live' : 'prepared';
+  const fallbackActive = mode === 'live' && effectiveMode === 'prepared';
+
+  const preparedClusters = BASELINE_SCENARIO.runResult.final_snapshot?.hot_clusters ?? [];
+  const preparedEvents = useMemo(
+    () => annotatePreparedEvents(BASELINE_SCENARIO.events, preparedClusters),
+    [preparedClusters],
+  );
+  const preparedCurrentEvent = preparedEvents[preparedEvents.length - 1] ?? null;
+  const preparedContract = useMemo(
+    () => buildPreparedContract(BASELINE_SCENARIO.runResult, preparedCurrentEvent, preparedEvents),
+    [preparedCurrentEvent, preparedEvents],
+  );
+  const preparedLlmResponse = useMemo(() => buildPreparedLlmResponse(preparedContract), [preparedContract]);
+
+  const liveRuntimeInfo = liveState?.runtime_info ?? liveState?.current_response?.runtime_info ?? null;
+  const runtimeInfo = effectiveMode === 'live' ? liveRuntimeInfo : null;
+  const currentResponse = effectiveMode === 'live' ? liveState?.current_response ?? null : null;
+  const activeRun = effectiveMode === 'live' ? liveState?.run_result ?? EMPTY_RUN_RESULT : BASELINE_SCENARIO.runResult;
+  const activeEvents = effectiveMode === 'live' ? liveState?.events ?? [] : preparedEvents;
+  const currentEvent =
+    effectiveMode === 'live'
+      ? currentResponse?.event ?? activeEvents[activeEvents.length - 1] ?? null
+      : preparedCurrentEvent;
+  const clusters = activeRun.final_snapshot?.hot_clusters ?? [];
+  const liveContract =
+    liveState?.snapshot_contract ??
+    currentResponse?.snapshot_contract ??
+    liveState?.llm_response?.contract ??
+    currentResponse?.llm_response?.contract ??
+    null;
+  const activeContract = effectiveMode === 'live' ? liveContract : preparedContract;
   const llmResponse =
-    dataMode === 'live'
-      ? liveState?.llm_response ?? liveState?.current_response?.llm_response ?? buildPreparedLlmResponse(activeRun, currentEvent)
-      : buildPreparedLlmResponse(activeRun, currentEvent);
+    effectiveMode === 'live'
+      ? liveState?.llm_response ?? currentResponse?.llm_response ?? null
+      : preparedLlmResponse;
+  const currentCluster =
+    effectiveMode === 'live'
+      ? currentResponse?.active_cluster ?? activeContract?.cluster ?? null
+      : activeContract?.cluster ?? null;
+  const nearestNeighbors = useMemo(
+    () =>
+      buildNeighborEvidenceRows({
+        directNeighbors: effectiveMode === 'live' ? currentResponse?.nearest_neighbors ?? [] : [],
+        contractNeighbors: activeContract?.neighbors ?? [],
+        currentCluster,
+        clusters,
+        events: activeEvents,
+        currentEventId: currentEvent?.event_id ?? null,
+      }),
+    [activeContract?.neighbors, activeEvents, clusters, currentCluster, currentEvent?.event_id, currentResponse, effectiveMode],
+  );
+  const evidenceIds = contractEvidenceIds(activeContract, llmResponse);
+  const availableSources = useMemo(
+    () => Array.from(new Set(activeEvents.map((event) => event.source))).sort(),
+    [activeEvents],
+  );
+  const runtimeConfigOptions = useMemo(
+    () => buildRuntimeConfigOptions(liveState, runtimeConfig),
+    [liveState, runtimeConfig],
+  );
+  const globalStages = useMemo(
+    () =>
+      buildGlobalPipelineStages({
+        effectiveMode,
+        liveState,
+        currentResponse,
+        currentEvent,
+        activeRun,
+        runtimeInfo,
+        activeContract,
+        llmResponse,
+      }),
+    [
+      activeContract,
+      activeRun,
+      currentEvent,
+      currentResponse,
+      effectiveMode,
+      liveState,
+      llmResponse,
+      runtimeInfo,
+    ],
+  );
 
   useEffect(() => {
-    if (dataMode !== 'live') {
-      return undefined;
-    }
-
     let cancelled = false;
 
     async function refresh() {
@@ -585,537 +170,582 @@ function App() {
           return;
         }
         setLiveState(nextState);
-
-        if (nextState.error) {
-          setLiveMessage(`后端错误：${nextState.error}`);
-        } else if (nextState.running) {
-          setLiveMessage(`正在回放，第 ${nextState.current_step}/${nextState.total_steps} 条事件。`);
-        } else if (nextState.completed) {
-          setLiveMessage('回放完成，页面显示最终窗口状态。');
-        } else {
-          setLiveMessage('已连接后端，等待开始。');
-        }
+        setBackendStatus('connected');
+        setStatusMessage(liveStatusMessage(nextState));
       } catch (error) {
         if (cancelled) {
           return;
         }
-        const detail = error instanceof Error ? error.message : String(error);
         setLiveState(null);
-        setLiveMessage(`无法连接后端：${detail}`);
+        setBackendStatus('disconnected');
+        const detail = error instanceof Error ? error.message : String(error);
+        setStatusMessage(`Live backend unavailable: ${detail}`);
       }
     }
 
     void refresh();
     const timerId = window.setInterval(() => {
       void refresh();
-    }, 700);
+    }, mode === 'live' ? 700 : 2000);
 
     return () => {
       cancelled = true;
       window.clearInterval(timerId);
     };
-  }, [dataMode]);
+  }, [mode]);
 
   useEffect(() => {
-    if (dataMode !== 'live' || !liveState?.running) {
-      return undefined;
-    }
-
-    const timerId = window.setInterval(() => {
-      setAnimationTick((tick) => tick + 1);
-    }, 350);
-
-    return () => {
-      window.clearInterval(timerId);
-    };
-  }, [dataMode, liveState?.running]);
-
-  function clearImport() {
-    setImportedRun(null);
-    setDataMode('scenario');
-    setImportMessage('当前展示预置样例。');
-  }
-
-  async function handleImport(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) {
+    const emittedPairs = runtimeInfo?.emitted_pairs;
+    if (effectiveMode !== 'live' || typeof emittedPairs !== 'number') {
+      previousPairCountRef.current = null;
+      setPairDelta(null);
       return;
     }
+    const previous = previousPairCountRef.current;
+    setPairDelta(previous === null ? null : Math.max(0, emittedPairs - previous));
+    previousPairCountRef.current = emittedPairs;
+  }, [effectiveMode, runtimeInfo?.emitted_pairs]);
 
-    try {
-      const parsed = tryParseRunResult(JSON.parse(await file.text()));
-      if (!parsed) {
-        throw new Error('JSON 结构不是可识别的 demo result');
+  useEffect(() => {
+    if (autoFollow && currentEvent?.event_id) {
+      setSelectedEvidenceId(currentEvent.event_id);
+    }
+  }, [autoFollow, currentEvent?.event_id]);
+
+  useEffect(() => {
+    if (sourceFilter !== 'all' && !availableSources.includes(sourceFilter)) {
+      setSourceFilter('all');
+    }
+  }, [availableSources, sourceFilter]);
+
+  useEffect(() => {
+    if (!liveState?.config || runtimeConfigTouchedRef.current || liveState.running) {
+      return;
+    }
+    setRuntimeConfig((current) => {
+      const nextConfig = runtimeConfigFromLiveConfig(liveState.config, current);
+      return runtimeConfigsEqual(current, nextConfig) ? current : nextConfig;
+    });
+  }, [liveState?.config, liveState?.running]);
+
+  function handleRuntimeConfigChange(patch: Partial<RuntimeControlConfig>) {
+    runtimeConfigTouchedRef.current = true;
+    setRuntimeConfig((current) => {
+      const nextConfig = { ...current, ...patch };
+      if (typeof patch.event_limit === 'number') {
+        nextConfig.window_size = recommendedWindowSize(patch.event_limit);
       }
-
-      setImportedRun(parsed);
-      setDataMode('import');
-      setSelectedPipelineId('snapshot');
-      setAnimationTick(0);
-      setImportMessage(`已导入 ${file.name}。`);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      setImportMessage(`导入失败：${detail}`);
-    } finally {
-      event.target.value = '';
-    }
+      return clampRuntimeConfig(nextConfig);
+    });
   }
 
-  async function handleStartLiveReplay() {
-    setDataMode('live');
-    setSelectedPipelineId('snapshot');
-    setAnimationTick(0);
-    setLiveMessage('正在启动回放...');
-
+  async function runLiveCommand(path: '/api/live/start' | '/api/live/reset' | '/api/live/stop') {
+    setMode('live');
+    setStatusMessage('Sending replay command...');
     try {
-      await postLiveCommand('/api/live/reset', { frame_interval_ms: 900 });
-      const state = await postLiveCommand('/api/live/start', { frame_interval_ms: 900 });
-      setLiveState(state);
-      setLiveMessage('回放已启动。');
+      const nextState = await postLiveCommand(path, {
+        frame_interval_ms: frameIntervalMs,
+        runtime_config: path === '/api/live/stop' ? undefined : runtimeConfig,
+      });
+      setLiveState(nextState);
+      if (nextState.config) {
+        setRuntimeConfig((current) => runtimeConfigFromLiveConfig(nextState.config, current));
+        runtimeConfigTouchedRef.current = false;
+      }
+      setBackendStatus('connected');
+      setStatusMessage(liveStatusMessage(nextState));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      setLiveMessage(`启动失败：${detail}`);
-    }
-  }
-
-  async function handleResetLiveReplay() {
-    setDataMode('live');
-    setSelectedPipelineId('snapshot');
-    try {
-      const state = await postLiveCommand('/api/live/reset', { frame_interval_ms: 900 });
-      setLiveState(state);
-      setLiveMessage('回放已重置。');
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      setLiveMessage(`重置失败：${detail}`);
+      setBackendStatus('error');
+      setStatusMessage(`Command failed: ${detail}`);
     }
   }
 
   return (
     <div className="app-shell">
-      <header className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">BriskSnapshot</p>
-          <h1>SageFlow-backed semantic windows</h1>
-          <p className="hero-text">
-            Replay public vulnerability events, maintain the vector window in SageFlow, and hand a bounded contract to SAGE applications.
-          </p>
-        </div>
-        <div className="metric-grid">
-          <MetricCard label="模式" value={dataMode === 'live' ? '实时回放' : dataMode === 'import' ? '导入结果' : '预置样例'} />
-          <MetricCard label="输入进度" value={progressValue} />
-          <MetricCard label="窗口记录" value={stateValue} />
-          <MetricCard label="当前输出" value={outputValue} />
-          <MetricCard label="最新事件" value={latestValue} wide />
-        </div>
-      </header>
-
-      <section className="top-grid">
-        <article className="panel control-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Demo Control</p>
-              <h2>控制</h2>
-            </div>
-            <span className={`status-badge ${dataMode}`}>{dataMode}</span>
-          </div>
-          <p className="status-copy">{modeMessage}</p>
-          <div className="control-actions">
-            <button className="primary-button" onClick={handleStartLiveReplay} type="button">
-              开始实时回放
-            </button>
-            <button className="secondary-button" onClick={handleResetLiveReplay} type="button">
-              重置回放
-            </button>
-            <label className="secondary-button upload-button">
-              导入结果
-              <input type="file" accept="application/json" onChange={handleImport} />
-            </label>
-            <button className="secondary-button" onClick={clearImport} type="button">
-              预置样例
-            </button>
-          </div>
-          <div className="status-strip">
-            <div className="status-item">
-              <span className={`live-dot ${liveState?.running ? 'running' : liveState?.completed ? 'done' : 'idle'}`} />
-              <strong>{liveState?.running ? '运行中' : liveState?.completed ? '已完成' : '待机'}</strong>
-            </div>
-            <div className="status-item">
-              <span>速率</span>
-              <strong>{liveState?.performance.events_per_second.toFixed(2) ?? '0.00'} ev/s</strong>
-            </div>
-            <div className="status-item">
-              <span>平均步耗时</span>
-              <strong>{liveState?.performance.average_step_ms.toFixed(2) ?? '0.00'} ms</strong>
-            </div>
-          </div>
-          <RuntimeStatGrid runtimeInfo={runtimeInfo} />
-        </article>
-
-        <article className="panel scenario-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Application Scenarios</p>
-              <h2>合同类型</h2>
-            </div>
-          </div>
-          <div className="scenario-grid">
-            {APPLICATION_PIPELINES.map((pipeline) => {
-              const disabled = dataMode !== 'scenario' && !pipeline.liveCapable;
-              const active = pipeline.id === displayPipeline.id;
-
-              return (
-                <button
-                  key={pipeline.id}
-                  type="button"
-                  className={`scenario-card ${active ? 'active' : ''}`}
-                  style={{ ['--scenario-accent' as string]: pipeline.accent }}
-                  onClick={() => setSelectedPipelineId(pipeline.id)}
-                  disabled={disabled}
-                >
-                  <div className="scenario-top">
-                    <strong>{pipeline.label}</strong>
-                    <span>{pipeline.liveCapable ? 'live' : 'prepared'}</span>
-                  </div>
-                  <p>{pipeline.summary}</p>
-                  <div className="scenario-meta">
-                    <span>{pipeline.runtimeContract}</span>
-                    <span>{pipeline.outcomes[0]?.title}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </article>
-      </section>
-
-      <DataflowTrace
-        rows={operatorTraceRows}
-        currentEvent={currentEvent}
-        activeRun={activeRun}
-        runtimeInfo={runtimeInfo}
-        liveRunning={dataMode === 'live' && Boolean(liveState?.running)}
+      <LiveStatusBar
+        autoFollow={autoFollow}
+        backendStatus={backendStatus}
+        effectiveMode={effectiveMode}
+        fallbackActive={fallbackActive}
+        frameIntervalMs={frameIntervalMs}
+        liveState={liveState}
+        message={statusMessage}
+        mode={mode}
+        onAutoFollowChange={setAutoFollow}
+        onFrameIntervalChange={setFrameIntervalMs}
+        onModeChange={setMode}
+        onReset={() => void runLiveCommand('/api/live/reset')}
+        onRuntimeConfigChange={handleRuntimeConfigChange}
+        onRuntimeCountersChange={setShowRuntimeCounters}
+        onStart={() => void runLiveCommand('/api/live/start')}
+        onStop={() => void runLiveCommand('/api/live/stop')}
+        onZoomChange={setZoomed}
+        runtimeConfig={runtimeConfig}
+        runtimeConfigLocked={Boolean(liveState?.running)}
+        runtimeConfigOptions={runtimeConfigOptions}
+        showRuntimeCounters={showRuntimeCounters}
+        zoomed={zoomed}
       />
 
-      <ExperimentPanel />
+      <RunDashboard
+        clusters={clusters}
+        evidenceRowCount={nearestNeighbors.length}
+        fallbackActive={fallbackActive}
+        liveState={effectiveMode === 'live' ? liveState : null}
+        llmResponse={llmResponse}
+        runtimeInfo={runtimeInfo}
+      />
 
-      <LlmServicePanel response={llmResponse} />
+      <SageGlobalPipeline
+        currentEventId={currentEvent?.event_id ?? null}
+        onRuntimeStageClick={() => setZoomed(true)}
+        stages={globalStages}
+      />
 
-      <section className="main-grid">
-        <article className="panel pipeline-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Pipeline</p>
-              <h2>{displayPipeline.label}</h2>
-            </div>
-            <span className="panel-note">
-              {dataMode === 'live' ? `第 ${liveState?.current_step ?? 0}/${liveState?.total_steps ?? 0} 条事件` : '展示当前链路'}
-            </span>
+      <SageFlowZoomPipeline
+        currentCluster={currentCluster}
+        currentResponse={currentResponse}
+        onCollapse={() => setZoomed(false)}
+        pairDelta={pairDelta}
+        runtimeInfo={runtimeInfo}
+        showRuntimeCounters={showRuntimeCounters}
+        zoomed={zoomed}
+      />
+
+      <section className="console-section evidence-section">
+        <div className="section-heading">
+          <div>
+            <p className="section-label">Aggregated Evidence / Data View</p>
+            <h2>Evidence State</h2>
           </div>
-          <div className="stage-list">
-            {displayPipeline.operatorStages.map((stage, index) => {
-              const status =
-                activeStageIndex < 0
-                  ? 'pending'
-                  : index < activeStageIndex
-                    ? 'done'
-                    : index === activeStageIndex
-                      ? 'active'
-                      : dataMode === 'live' && liveState?.running
-                        ? 'pending'
-                        : 'done';
+          <span className={`section-badge ${fallbackActive ? 'fallback' : ''}`}>
+            {fallbackActive ? 'prepared fallback' : `${activeEvents.length} events`}
+          </span>
+        </div>
 
-              return (
-                <StageCard
-                  key={stage.id}
-                  index={index}
-                  stage={stage}
-                  status={status}
-                  animationTick={animationTick}
-                  liveRunning={dataMode === 'live' && Boolean(liveState?.running)}
-                  runtimeContext={runtimeContext}
-                />
-              );
-            })}
-          </div>
-        </article>
-
-        <article className="panel monitor-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Runtime View</p>
-              <h2>当前事件</h2>
-            </div>
-            <span className="panel-note">{currentEvent?.event_id ?? '暂无事件'}</span>
-          </div>
-
-          <div className="current-event-card">
-            <div className="current-event-head">
-              <strong>{currentEvent?.event_id ?? 'waiting'}</strong>
-              <span>{currentEvent ? formatSourceName(currentEvent.source) : 'no source'}</span>
-            </div>
-            <p>{currentEvent?.summary ?? '开始回放后，这里会显示当前处理的事件。'}</p>
-            <div className="current-event-meta">
-              <span>severity {currentEvent ? formatPercent(currentEvent.severity) : '0%'}</span>
-              <span>
-                {liveState?.current_response
-                  ? `step ${liveState.current_response.step_duration_ms.toFixed(2)} ms`
-                  : dataMode === 'live'
-                    ? '等待后端返回当前步'
-                    : '预置样例'}
-              </span>
-            </div>
-            {currentEvent ? (
-              <div className="tag-row">
-                {currentEvent.tags.map((tag) => (
-                  <span className="tag-pill" key={tag}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="feed-list">
-            <div className="operator-delta-card">
-              <div className="operator-delta-head">
-                <strong>本步状态变化</strong>
-                <span>{runtimeInfo?.mode.replace(/_/g, ' ') ?? (dataMode === 'live' ? 'waiting' : 'prepared')}</span>
-              </div>
-              <OperatorTraceTable rows={operatorTraceRows} />
-            </div>
-            {recentEvents.length > 0 ? (
-              recentEvents.map((event) => (
-                <div className="feed-item" key={event.event_id}>
-                  <div>
-                    <strong>{event.event_id}</strong>
-                    <span>{formatSourceName(event.source)}</span>
-                  </div>
-                  <p>{event.summary}</p>
-                </div>
-              ))
-            ) : (
-              <div className="empty-box">开始回放后，这里会滚动显示最近进入窗口的事件。</div>
-            )}
-          </div>
-        </article>
+        <div className="evidence-layout">
+          <EventStreamTable
+            availableSources={availableSources}
+            currentEventId={currentEvent?.event_id ?? null}
+            events={activeEvents}
+            onEvidenceClick={setSelectedEvidenceId}
+            onSeverityFilterChange={setSeverityFilter}
+            onSourceFilterChange={setSourceFilter}
+            selectedEvidenceId={selectedEvidenceId}
+            severityFilter={severityFilter}
+            sourceFilter={sourceFilter}
+          />
+          <ClusterEvidencePanel
+            clusters={clusters}
+            events={activeEvents}
+            nearestNeighbors={nearestNeighbors}
+            onEvidenceClick={setSelectedEvidenceId}
+            onPinCluster={setPinnedClusterId}
+            pinnedClusterId={pinnedClusterId}
+            selectedEvidenceId={selectedEvidenceId}
+          />
+          <NeighborEvidencePanel
+            contractEvidenceIds={evidenceIds}
+            neighbors={nearestNeighbors}
+            onEvidenceClick={setSelectedEvidenceId}
+            selectedEvidenceId={selectedEvidenceId}
+          />
+        </div>
       </section>
 
-      <section className="bottom-grid">
-        <article className="panel snapshot-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Snapshot</p>
-              <h2>窗口状态</h2>
-            </div>
-            <span className="panel-note">{activeRun.final_snapshot?.generated_at ?? 'n/a'}</span>
-          </div>
+      <div className="output-layout">
+        <ContractInspector
+          contract={activeContract}
+          llmResponse={llmResponse}
+          onEvidenceClick={setSelectedEvidenceId}
+          selectedEvidenceId={selectedEvidenceId}
+        />
+        <GeneratorOutputPanel
+          fallbackActive={fallbackActive}
+          onEvidenceClick={setSelectedEvidenceId}
+          response={llmResponse}
+          selectedEvidenceId={selectedEvidenceId}
+        />
+      </div>
 
-          <div className="snapshot-summary">
-            {sourceEntries.map(([source, count]) => (
-              <div className="source-chip" key={source}>
-                <span>{formatSourceName(source)}</span>
-                <strong>{count}</strong>
-              </div>
-            ))}
-          </div>
-
-          <div className="cluster-list">
-            {(activeRun.final_snapshot?.hot_clusters ?? []).map((cluster) => (
-              <ClusterCard cluster={cluster} key={cluster.cluster_id} />
-            ))}
-            {(activeRun.final_snapshot?.hot_clusters ?? []).length === 0 ? (
-              <div className="empty-box">还没有可展示的窗口快照。</div>
-            ) : null}
-          </div>
-        </article>
-
-        <article className="panel output-panel">
-          <div className="section-head">
-            <div>
-              <p className="section-label">Outputs</p>
-              <h2>{displayPipeline.label} 输出</h2>
-            </div>
-            <span className="panel-note">{displayOutputs.length} items</span>
-          </div>
-
-          <div className="output-list">
-            {displayOutputs.length > 0 ? (
-              visibleOutputs.map((item) => (
-                <OutputCard item={item} key={item.id} />
-              ))
-            ) : (
-              <div className="empty-box">当前还没有输出。</div>
-            )}
-            {hiddenOutputCount > 0 ? (
-              <div className="empty-box compact-box">
-                {hiddenOutputCount} 条同类输出已折叠。
-              </div>
-            ) : null}
-          </div>
-        </article>
-      </section>
+      <div className="metrics-layout">
+        <MetricsPanel
+          clusters={clusters}
+          contractCount={(activeRun.contracts?.length ?? 0) + activeRun.insight_count}
+          currentResponse={currentResponse}
+          fallbackActive={fallbackActive}
+          liveState={effectiveMode === 'live' ? liveState : null}
+          llmResponse={llmResponse}
+          runtimeInfo={runtimeInfo}
+        />
+        <ExperimentSummaryPanel
+          config={liveState?.config}
+          fallbackActive={fallbackActive}
+          liveState={effectiveMode === 'live' ? liveState : null}
+          runtimeInfo={runtimeInfo}
+        />
+      </div>
     </div>
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  wide = false,
+type StageBuildContext = {
+  effectiveMode: ConsoleDataMode;
+  liveState: LiveDemoState | null;
+  currentResponse: LiveCurrentResponse | null;
+  currentEvent: VectorStreamEvent | null;
+  activeRun: SageFlowDemoRunResult;
+  runtimeInfo: RuntimeInfo | null;
+  activeContract: SnapshotContract | null;
+  llmResponse: LlmServiceResponse | null;
+};
+
+function buildGlobalPipelineStages({
+  effectiveMode,
+  liveState,
+  currentResponse,
+  currentEvent,
+  activeRun,
+  runtimeInfo,
+  activeContract,
+  llmResponse,
+}: StageBuildContext): GlobalPipelineStage[] {
+  const running = effectiveMode === 'live' && Boolean(liveState?.running);
+  const completed = Boolean(liveState?.completed);
+  const source = effectiveMode;
+  const eventCount = effectiveMode === 'live' ? liveState?.events.length ?? 0 : activeRun.processed_event_count;
+  const latestEventId = currentEvent?.event_id ?? activeRun.final_snapshot?.latest_event_id ?? null;
+  const hasEvent = eventCount > 0 || Boolean(currentEvent);
+  const hasEmbedding = Boolean(currentEvent?.embedding);
+  const hasRuntime = Boolean(runtimeInfo || currentResponse);
+  const hasContract = Boolean(activeContract);
+  const hasGenerator = Boolean(llmResponse);
+  const hasDecision = activeRun.insight_count > 0;
+  const trace = currentResponse?.operator_trace ?? liveState?.operator_trace ?? [];
+
+  return [
+    {
+      id: 'public-event-stream',
+      name: 'Public Event Stream',
+      status: source,
+      metric: latestEventId ?? 'waiting',
+      latencyMs: traceLatencyMs(trace, 'ingest'),
+      active: running,
+      complete: completed || hasEvent,
+    },
+    {
+      id: 'normalize-schema',
+      name: 'Normalize / Schema',
+      status: source,
+      metric: `${eventCount} events`,
+      latencyMs: traceLatencyMs(trace, 'normalize'),
+      active: running && hasEvent,
+      complete: completed || hasEvent,
+    },
+    {
+      id: 'embedding',
+      name: 'Embedding',
+      status: source,
+      metric: currentEvent?.embedding ? `${currentEvent.embedding.length} dimensions` : 'unavailable',
+      latencyMs: traceLatencyMs(trace, 'embed'),
+      active: running && hasEmbedding,
+      complete: completed || hasEmbedding,
+    },
+    {
+      id: 'semantic-window-runtime',
+      name: 'Semantic Window Runtime',
+      status: source,
+      metric: `${activeWindowRecords(runtimeInfo) ?? 'unavailable'} records in window · ${
+        streamLeftRecords(runtimeInfo) ?? 'unavailable'
+      }L/${streamRightRecords(runtimeInfo) ?? 'unavailable'}R`,
+      latencyMs: traceLatencyMs(trace, 'join'),
+      active: running && hasRuntime,
+      complete: completed || hasRuntime,
+      clickable: true,
+    },
+    {
+      id: 'evidence-contract',
+      name: 'Evidence Contract',
+      status: source,
+      metric: activeContract?.contract_id ?? `${activeRun.final_snapshot?.cluster_count ?? 0} clusters`,
+      latencyMs: traceLatencyMs(trace, 'snapshot'),
+      active: running && hasContract,
+      complete: completed || hasContract,
+    },
+    {
+      id: 'generator-service',
+      name: 'Generator / LLM Service',
+      status: source,
+      metric: llmResponse?.status ?? 'unavailable',
+      latencyMs: llmResponse?.latency_ms,
+      active: running && hasGenerator,
+      complete: completed || hasGenerator,
+    },
+    {
+      id: 'user-facing-decision',
+      name: 'User-facing Decision',
+      status: source,
+      metric: `${activeRun.insight_count} insights`,
+      latencyMs: traceLatencyMs(trace, 'handoff'),
+      active: running && hasDecision,
+      complete: completed || hasDecision,
+    },
+  ];
+}
+
+function clampRuntimeConfig(config: RuntimeControlConfig): RuntimeControlConfig {
+  const eventLimit = Number.isFinite(config.event_limit) && config.event_limit > 0
+    ? Math.round(config.event_limit)
+    : DEFAULT_RUNTIME_CONFIG.event_limit;
+  const threshold = Number.isFinite(config.similarity_threshold)
+    ? Math.min(1, Math.max(0.001, config.similarity_threshold))
+    : DEFAULT_RUNTIME_CONFIG.similarity_threshold;
+  const requestedWindowSize = Number.isFinite(config.window_size) && config.window_size > 0
+    ? Math.round(config.window_size)
+    : DEFAULT_RUNTIME_CONFIG.window_size;
+  const windowSize = Math.min(requestedWindowSize, eventLimit);
+  const parallelism = Number.isFinite(config.parallelism) && config.parallelism > 0
+    ? Math.round(config.parallelism)
+    : DEFAULT_RUNTIME_CONFIG.parallelism;
+
+  return {
+    join_method: normalizeJoinMethod(config.join_method || DEFAULT_RUNTIME_CONFIG.join_method),
+    similarity_threshold: Number(threshold.toFixed(6)),
+    window_size: windowSize,
+    event_limit: eventLimit,
+    parallelism,
+    llm_model_id: config.llm_model_id ?? DEFAULT_RUNTIME_CONFIG.llm_model_id,
+  };
+}
+
+function normalizeJoinMethod(method: string): string {
+  const aliases: Record<string, string> = {
+    cluster_join: 'clustered_join',
+    clusterjoin: 'clustered_join',
+    clusteredjoin: 'clustered_join',
+  };
+  return aliases[method.toLowerCase()] ?? method;
+}
+
+function runtimeConfigFromLiveConfig(
+  config: LiveDemoConfig | undefined,
+  current: RuntimeControlConfig = DEFAULT_RUNTIME_CONFIG,
+): RuntimeControlConfig {
+  if (!config) {
+    return current;
+  }
+  return clampRuntimeConfig({
+    join_method: config.join_method ?? current.join_method,
+    similarity_threshold: config.similarity_threshold ?? current.similarity_threshold,
+    window_size: config.window_size ?? current.window_size,
+    event_limit: config.event_limit ?? current.event_limit,
+    parallelism: config.parallelism ?? current.parallelism,
+    llm_model_id: config.llm_model_id ?? current.llm_model_id,
+  });
+}
+
+function runtimeConfigsEqual(left: RuntimeControlConfig, right: RuntimeControlConfig): boolean {
+  return (
+    left.join_method === right.join_method &&
+    left.similarity_threshold === right.similarity_threshold &&
+    left.window_size === right.window_size &&
+    left.event_limit === right.event_limit &&
+    left.parallelism === right.parallelism &&
+    left.llm_model_id === right.llm_model_id
+  );
+}
+
+function buildRuntimeConfigOptions(
+  liveState: LiveDemoState | null,
+  runtimeConfig: RuntimeControlConfig,
+): {
+  eventLimits: number[];
+  joinMethods: string[];
+  parallelism: number[];
+  windowSizes: number[];
+  recommendedThreshold: number | null;
+  recommendedWindow: number | null;
+  llmModelOptions: NonNullable<LiveDemoConfig['llm_model_options']>;
+} {
+  const config = liveState?.config;
+  const eventLimits = dedupeNumbers([
+    ...(config?.available_event_limits ?? []),
+    config?.event_limit,
+    runtimeConfig.event_limit,
+    DEFAULT_RUNTIME_CONFIG.event_limit,
+  ]);
+  const joinMethods = dedupeStrings([
+    ...(config?.available_join_methods ?? []),
+    config?.join_method,
+    runtimeConfig.join_method,
+    DEFAULT_RUNTIME_CONFIG.join_method,
+  ].filter(Boolean) as string[]);
+  const parallelism = dedupeNumbers([
+    ...(config?.available_parallelism ?? []),
+    config?.parallelism,
+    runtimeConfig.parallelism,
+    DEFAULT_RUNTIME_CONFIG.parallelism,
+  ]);
+  const windowSizes = dedupeNumbers([
+    ...windowSizeOptionsForEventLimit(runtimeConfig.event_limit),
+    ...(config?.event_limit === runtimeConfig.event_limit ? config?.available_window_sizes ?? [] : []),
+    config?.window_size,
+    runtimeConfig.window_size,
+    DEFAULT_RUNTIME_CONFIG.window_size,
+  ]);
+  return {
+    eventLimits,
+    joinMethods,
+    parallelism,
+    windowSizes,
+    llmModelOptions: config?.llm_model_options ?? [],
+    recommendedWindow:
+      config?.event_limit === runtimeConfig.event_limit && typeof config?.recommended_window_size === 'number'
+        ? config.recommended_window_size
+        : recommendedWindowSize(runtimeConfig.event_limit),
+    recommendedThreshold:
+      typeof config?.recommended_similarity_threshold === 'number'
+        ? config.recommended_similarity_threshold
+    : DEFAULT_RUNTIME_CONFIG.similarity_threshold,
+  };
+}
+
+function traceLatencyMs(trace: OperatorTraceRow[] | undefined | null, stage: string): number | null {
+  const row = trace?.find((item) => item.stage === stage);
+  return typeof row?.latency_ms === 'number' ? row.latency_ms : null;
+}
+
+function windowSizeOptionsForEventLimit(eventLimit: number): number[] {
+  if (!Number.isFinite(eventLimit) || eventLimit <= 0) {
+    return [DEFAULT_RUNTIME_CONFIG.window_size];
+  }
+  const floor = eventLimit <= 32 ? 8 : 16;
+  const options = new Set(
+    [0.25, 0.5, 1].map((ratio) => Math.min(eventLimit, Math.max(floor, Math.round(eventLimit * ratio)))),
+  );
+  if (eventLimit >= 3000) {
+    options.add(512);
+    options.add(1024);
+  } else if (eventLimit >= 1024) {
+    options.add(256);
+    options.add(512);
+    options.add(1024);
+  } else if (eventLimit >= 512) {
+    options.add(128);
+    options.add(256);
+    options.add(512);
+  } else if (eventLimit >= 100) {
+    options.add(32);
+    options.add(64);
+  }
+  return Array.from(options).filter((value) => value > 0 && value <= eventLimit).sort((left, right) => left - right);
+}
+
+function recommendedWindowSize(eventLimit: number): number {
+  const options = windowSizeOptionsForEventLimit(eventLimit);
+  if (eventLimit >= 3000) {
+    return 1024;
+  }
+  if (eventLimit >= 512) {
+    return Math.max(...options.filter((value) => value <= Math.min(eventLimit, 512)));
+  }
+  return options[Math.min(1, options.length - 1)] ?? DEFAULT_RUNTIME_CONFIG.window_size;
+}
+
+function dedupeStrings(values: string[]): string[] {
+  return Array.from(new Set(values.map(normalizeJoinMethod).filter(Boolean)));
+}
+
+function dedupeNumbers(values: Array<number | null | undefined>): number[] {
+  return Array.from(
+    new Set(
+      values
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
+        .map((value) => Math.round(value)),
+    ),
+  ).sort((left, right) => left - right);
+}
+
+function liveStatusMessage(state: LiveDemoState): string {
+  if (state.error) {
+    return `Backend error: ${state.error}`;
+  }
+  if (state.running) {
+    return `Replay running, step ${state.current_step}/${state.total_steps}.`;
+  }
+  if (state.completed) {
+    return `Replay completed, ${state.current_step}/${state.total_steps} events processed.`;
+  }
+  return 'Connected, waiting for replay command.';
+}
+
+function buildNeighborEvidenceRows({
+  directNeighbors,
+  contractNeighbors,
+  currentCluster,
+  clusters,
+  events,
+  currentEventId,
 }: {
-  label: string;
-  value: string;
-  wide?: boolean;
-}) {
-  return (
-    <div className={`metric-card ${wide ? 'wide' : ''}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
+  directNeighbors: NearestNeighbor[];
+  contractNeighbors: NearestNeighbor[];
+  currentCluster: ClusterSnapshot | null;
+  clusters: ClusterSnapshot[];
+  events: VectorStreamEvent[];
+  currentEventId: string | null;
+}): NearestNeighbor[] {
+  const eventById = new Map(events.map((event) => [event.event_id, event]));
+  const clusterByMember = new Map<string, ClusterSnapshot>();
+  clusters.forEach((cluster) => {
+    cluster.member_ids.forEach((memberId) => clusterByMember.set(memberId, cluster));
+  });
+  const rows = new Map<string, NearestNeighbor>();
 
-function StageCard({
-  index,
-  stage,
-  status,
-  animationTick,
-  liveRunning,
-  runtimeContext,
-}: {
-  index: number;
-  stage: RuntimePipelineStage;
-  status: 'pending' | 'active' | 'done';
-  animationTick: number;
-  liveRunning: boolean;
-  runtimeContext: StageRuntimeContext;
-}) {
-  const runtimeSubstageIndex =
-    status === 'pending'
-      ? -1
-      : status === 'done'
-        ? (stage.runtimeOps?.length ?? 1) - 1
-        : getAnimatedStageIndex(animationTick, stage.runtimeOps ?? []);
+  function addRow(neighbor: NearestNeighbor, relation: string) {
+    const sourceEvent = eventById.get(neighbor.event_id);
+    const cluster = clusterByMember.get(neighbor.event_id);
+    if (!rows.has(neighbor.event_id)) {
+      rows.set(neighbor.event_id, {
+        ...neighbor,
+        source: neighbor.source || sourceEvent?.source || 'unavailable',
+        summary: neighbor.summary || sourceEvent?.summary || 'No summary returned for this evidence id.',
+        similarity: Number.isNaN(neighbor.similarity ?? Number.NaN) ? null : neighbor.similarity,
+        relation: neighbor.relation ?? relation,
+        cluster_id: neighbor.cluster_id ?? cluster?.cluster_id,
+      });
+    }
+  }
 
-  const runtimeIndexByKey = new Map((stage.runtimeOps ?? []).map((runtimeOp, runtimeIndex) => [runtimeOp, runtimeIndex]));
-  const graphRows = stage.runtimeGraph
-    ? Array.from(new Set(stage.runtimeGraph.nodes.map((node) => node.row))).sort((left, right) => left - right)
-    : [];
+  directNeighbors.forEach((neighbor) => addRow(neighbor, 'runtime_nearest_neighbor'));
+  contractNeighbors.forEach((neighbor) => addRow(neighbor, 'contract_neighbor'));
 
-  return (
-    <div className={`stage-card ${status}`}>
-      <div className="stage-head">
-        <div>
-          <span className="stage-index">0{index + 1}</span>
-          <strong>{stage.title}</strong>
-        </div>
-        <span className="stage-kind">{stage.kind}</span>
-      </div>
-      <p>{stage.detail}</p>
-      {stage.runtimeGraph ? (
-        <div className="runtime-graph">
-          <p className="runtime-graph-note">{stage.runtimeGraph.note}</p>
-          {graphRows.map((rowNumber, rowIndex) => {
-            const rowNodes = stage.runtimeGraph?.nodes.filter((node) => node.row === rowNumber) ?? [];
-            const rowNodeIds = new Set(rowNodes.map((node) => node.id));
-            const outgoingEdges = stage.runtimeGraph?.edges.filter((edge) => rowNodeIds.has(edge.from)) ?? [];
+  const clusterCandidates =
+    currentCluster && currentCluster.size > 1
+      ? [currentCluster]
+      : clusters.filter((cluster) => cluster.size > 1).slice(0, 4);
 
-            return (
-              <div className="runtime-graph-block" key={rowNumber}>
-                <div className="runtime-graph-row">
-                  {rowNodes.map((node) => {
-                    const runtimeIndex = runtimeIndexByKey.get(node.metricKey ?? node.title) ?? 0;
-                    const runtimeStatus =
-                      runtimeSubstageIndex < 0
-                        ? 'pending'
-                        : runtimeIndex < runtimeSubstageIndex
-                          ? 'done'
-                          : runtimeIndex === runtimeSubstageIndex
-                            ? 'active'
-                            : liveRunning
-                              ? 'pending'
-                              : 'done';
+  clusterCandidates.forEach((cluster) => {
+    cluster.member_ids.forEach((memberId) => {
+      if (memberId === currentEventId || rows.has(memberId)) {
+        return;
+      }
+      const event = eventById.get(memberId);
+      addRow(
+        {
+          event_id: memberId,
+          source: event?.source ?? 'unavailable',
+          similarity: null,
+          summary: event?.summary ?? 'Cluster member from the live evidence snapshot.',
+          relation: 'cluster_member',
+          cluster_id: cluster.cluster_id,
+        },
+        'cluster_member',
+      );
+    });
+  });
 
-                    return (
-                      <div className={`runtime-graph-node lane-${node.lane} ${runtimeStatus}`} key={node.id}>
-                        <div className="runtime-substage-head">
-                          <span className={`status-dot ${runtimeStatus}`} />
-                          <span>0{runtimeIndex + 1}</span>
-                        </div>
-                        <strong>{node.title}</strong>
-                        <p>{node.detail}</p>
-                        <span className="runtime-node-metric">
-                          {getRuntimeMetric(node.metricKey ?? node.title, runtimeContext)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                {rowIndex < graphRows.length - 1 && outgoingEdges.length > 0 ? (
-                  <div className="runtime-graph-flow" aria-label="Runtime graph flow labels">
-                    {outgoingEdges.map((edge) => (
-                      <span className="runtime-flow-chip" key={`${edge.from}-${edge.to}`}>
-                        {edge.label}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      ) : stage.runtimeOps?.length ? (
-        <div className="runtime-pill-row">
-          {stage.runtimeOps.map((runtimeOp) => (
-            <span className="runtime-pill" key={runtimeOp}>
-              {runtimeOp}
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function ClusterCard({ cluster }: { cluster: ClusterSnapshot }) {
-  return (
-    <div className={`cluster-card ${clusterTone(cluster)}`}>
-      <div className="cluster-head">
-        <div>
-          <strong>{cluster.cluster_id}</strong>
-          <span>{cluster.size} events</span>
-        </div>
-        <span>{formatPercent(cluster.average_severity)}</span>
-      </div>
-      <div className="cluster-members">
-        {cluster.member_ids.map((member) => (
-          <span className="member-pill" key={member}>
-            {member}
-          </span>
-        ))}
-      </div>
-      <div className="tag-row compact">
-        {cluster.top_tags.map((tag) => (
-          <span className="tag-pill" key={tag}>
-            {tag}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function OutputCard({ item }: { item: DisplayOutput }) {
-  return (
-    <div className={`output-card ${item.tone}`}>
-      <div className="output-head">
-        <strong>{item.title}</strong>
-        <span>{item.meta}</span>
-      </div>
-      <p>{item.summary}</p>
-    </div>
-  );
+  return Array.from(rows.values()).slice(0, 24);
 }
 
 export default App;
